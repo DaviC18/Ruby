@@ -1,89 +1,101 @@
 "use client";
 
 import {
-  CalendarDays,
-  CreditCard,
+  Clock,
   House,
-  ListTree,
+  LoaderCircle,
   LogOut,
+  type LucideIcon,
   Menu,
-  MessageCircle,
-  Plug,
-  Settings,
-  Users,
+  Tags,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { clearCurrentTenant } from "@/app/(painel)/actions";
+import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "./wordmark";
 
-const NAV = [
-  { href: "/inicio", label: "Início", icon: House },
-  { href: "/conversas", label: "Conversas", icon: MessageCircle },
-  { href: "/agendamentos", label: "Agendamentos", icon: CalendarDays },
-  { href: "/clientes", label: "Clientes", icon: Users },
-  { href: "/menu-automacoes", label: "Menu e automações", icon: ListTree },
-  { href: "/integracoes", label: "Integrações", icon: Plug },
-  { href: "/plano", label: "Plano e cobrança", icon: CreditCard },
-  {
-    href: "/configuracoes/horarios",
-    label: "Configurações",
-    icon: Settings,
-    match: "/configuracoes",
-  },
+type NavItem = { href: string; label: string; icon: LucideIcon };
+
+// Only screens that exist; Conversas, Agendamentos etc. join as their phases land.
+const NAV: NavItem[] = [{ href: "/inicio", label: "Início", icon: House }];
+const SETTINGS: NavItem[] = [
+  { href: "/configuracoes/horarios", label: "Horários", icon: Clock },
+  { href: "/configuracoes/servicos", label: "Serviços", icon: Tags },
 ];
 
-export function Sidebar({
-  businessName,
-  attendantCount,
-}: {
-  businessName: string;
-  attendantCount: number;
-}) {
+function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const { href, label, icon: Icon } = item;
+  const active = pathname.startsWith(href);
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        active &&
+          "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute left-0 top-2.5 bottom-2.5 w-px rounded-full bg-transparent",
+          active && "bg-sidebar-primary",
+        )}
+      />
+      <Icon
+        className={cn("size-4", active && "text-sidebar-primary")}
+        strokeWidth={1.75}
+      />
+      <span className="flex-1">{label}</span>
+    </Link>
+  );
+}
+
+export function Sidebar({ businessName }: { businessName: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: close the drawer on navigation
   useEffect(() => setOpen(false), [pathname]);
 
+  async function signOut() {
+    setLeaving(true);
+    try {
+      await authClient.signOut();
+      await clearCurrentTenant();
+    } finally {
+      // Even if the API was unreachable, the login page is the safe place.
+      router.replace("/entrar");
+      router.refresh();
+    }
+  }
+
   const nav = (
     <nav aria-label="Principal" className="flex flex-1 flex-col gap-0.5 px-3">
-      {NAV.map(({ href, label, icon: Icon, match }) => {
-        const active = pathname.startsWith(match ?? href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "group relative flex h-10 items-center gap-3 rounded-md px-3 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              active &&
-                "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute left-0 top-2.5 bottom-2.5 w-px rounded-full bg-transparent",
-                active && "bg-sidebar-primary",
-              )}
-            />
-            <Icon
-              className={cn("size-4", active && "text-sidebar-primary")}
-              strokeWidth={1.75}
-            />
-            <span className="flex-1">{label}</span>
-            {href === "/conversas" && attendantCount > 0 && (
-              <span className="min-w-5 rounded-full bg-sidebar-primary px-1.5 text-center font-mono text-xs leading-5 text-sidebar-primary-foreground tabular-nums">
-                {attendantCount}
-                <span className="sr-only"> pedidos de atendente</span>
-              </span>
-            )}
-          </Link>
-        );
-      })}
+      {NAV.map((item) => (
+        <NavLink key={item.href} item={item} pathname={pathname} />
+      ))}
+      {/* The nav renders twice (rail + mobile drawer), so no ids here. */}
+      <p
+        aria-hidden="true"
+        className="mt-5 mb-1 px-3 text-xs font-medium tracking-wide text-sidebar-muted uppercase"
+      >
+        Configurações
+      </p>
+      <ul aria-label="Configurações" className="flex flex-col gap-0.5">
+        {SETTINGS.map((item) => (
+          <li key={item.href}>
+            <NavLink item={item} pathname={pathname} />
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 
@@ -112,9 +124,18 @@ export function Sidebar({
       </div>
       <button
         type="button"
-        className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        onClick={signOut}
+        disabled={leaving}
+        className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:opacity-60"
       >
-        <LogOut className="size-4" strokeWidth={1.75} />
+        {leaving ? (
+          <LoaderCircle
+            className="size-4 motion-safe:animate-spin"
+            strokeWidth={1.75}
+          />
+        ) : (
+          <LogOut className="size-4" strokeWidth={1.75} />
+        )}
         Sair
       </button>
     </div>

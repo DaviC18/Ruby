@@ -17,7 +17,7 @@
 | 1–7 | Concluídas |
 | 7.1 (correção Drizzle 1.0) | Concluída |
 | 8 | Concluída (E2E verde, `web-design-guidelines` aplicado) |
-| 9 | Parcial (`onboarding` e `(painel)/inicio` existem com `lib/demo-data.ts`; faltam `proxy.ts`, `current-tenant` e E2E) |
+| 9 | Concluída (`proxy.ts`, `current-tenant`, onboarding real, E2E verde; agenda/uso do Início seguem com `lib/demo-data.ts`; horários/serviços são placeholders até a Task 10) |
 | 10–11 | Pendentes |
 
 ## Global Constraints

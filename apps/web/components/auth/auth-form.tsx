@@ -90,9 +90,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [showPassword, setShowPassword] = useState(false);
 
   const isSignup = mode === "cadastro";
-  // New accounts go to onboarding; returning owners go back where they were.
-  // TODO(fase 1, task 9): owners with a business land on /inicio instead.
-  const destination = (!isSignup && next) || "/onboarding";
+  // New accounts go to onboarding; returning owners go back where they were,
+  // or to /inicio, which sends owners without a business to onboarding.
+  const destination = isSignup ? "/onboarding" : (next ?? "/inicio");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -141,7 +141,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/onboarding`,
+        // Google covers sign-up and sign-in alike; /inicio sorts them out.
+        callbackURL: `${window.location.origin}${next ?? "/inicio"}`,
       });
       if (error) {
         setFormError(error.status === 0 ? NETWORK_ERROR : GOOGLE_ERROR);

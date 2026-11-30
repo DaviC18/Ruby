@@ -1,3 +1,4 @@
+import type { BusinessHoursInput, ServiceDto } from "@ruby/shared";
 import { Check, Headset } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
@@ -5,8 +6,10 @@ import { Suspense } from "react";
 import { CallBoard } from "@/components/painel/call-board";
 import { TodayAgenda } from "@/components/painel/today-agenda";
 import { Button } from "@/components/ui/button";
+import { requireCurrentTenant } from "@/lib/current-tenant";
 import { demoNow, getDemoDay } from "@/lib/demo-data";
 import { formatDay, formatShortDate, minutesAgo } from "@/lib/format";
+import { serverApi } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 
 export default function InicioPage() {
@@ -37,13 +40,41 @@ function InicioSkeleton() {
 const sectionHead =
   "flex items-baseline justify-between gap-3 border-b-2 border-foreground/70 pb-3";
 
+type SetupStep = { label: string; done: boolean; href?: string; soon?: true };
+
+async function getSetupSteps(tenantId: string): Promise<SetupStep[]> {
+  const [hours, services] = await Promise.all([
+    serverApi<BusinessHoursInput>("/v1/business-hours", { tenantId }),
+    serverApi<ServiceDto[]>("/v1/services", { tenantId }),
+  ]);
+  return [
+    { label: "Negócio", done: true },
+    {
+      label: "Horários",
+      done: hours.days.some((d) => d.intervals.length > 0),
+      href: "/configuracoes/horarios",
+    },
+    {
+      label: "Serviços",
+      done: services.length > 0,
+      href: "/configuracoes/servicos",
+    },
+    { label: "WhatsApp", done: false, soon: true },
+    { label: "Google", done: false, soon: true },
+  ];
+}
+
 async function Inicio() {
   await io();
+  const tenant = await requireCurrentTenant();
+  const onboarding = await getSetupSteps(tenant.id);
+  // Agenda, attendant requests and usage stay sample data until their phases.
   const now = demoNow();
-  const { businessName, appointments, attendantRequests, usage, onboarding } =
-    getDemoDay(now);
+  const { appointments, attendantRequests, usage } = getDemoDay(now);
+  const businessName = tenant.name;
   const pct = Math.round((usage.used / usage.limit) * 100);
   const done = onboarding.filter((s) => s.done).length;
+  const nextStep = onboarding.find((s) => !s.done && s.href);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
@@ -184,7 +215,7 @@ async function Inicio() {
                 id="passos-titulo"
                 className="text-lg font-semibold tracking-tight"
               >
-                Primeiros passos
+                Complete a configuração
               </h2>
               <span className="text-sm text-muted-foreground">
                 <span className="font-mono tabular-nums">{done}</span> de{" "}
@@ -218,18 +249,25 @@ async function Inicio() {
                       {s.done ? " (concluído)" : " (pendente)"}
                     </span>
                   </span>
+                  {s.soon && (
+                    <span className="ml-auto rounded-md border border-dashed px-2 py-0.5 text-xs text-muted-foreground">
+                      em breve
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
-            <Button
-              variant="outline"
-              size="lg"
-              className="mt-4 w-full"
-              render={<Link href="/integracoes" />}
-              nativeButton={false}
-            >
-              Continuar: {onboarding.find((s) => !s.done)?.label}
-            </Button>
+            {nextStep?.href && (
+              <Button
+                variant="outline"
+                size="lg"
+                className="mt-4 w-full"
+                render={<Link href={nextStep.href} />}
+                nativeButton={false}
+              >
+                Continuar: {nextStep.label}
+              </Button>
+            )}
           </section>
         )}
       </div>
