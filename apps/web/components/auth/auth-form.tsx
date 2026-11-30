@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-next";
 
 type Mode = "entrar" | "cadastro";
 
@@ -36,7 +37,7 @@ const GOOGLE_ERROR = "Não foi possível continuar com o Google. Tente de novo."
 // Unknown e-mail and wrong password share one message (no account probing).
 function authErrorMessage(error: { status: number; code?: string }) {
   if (error.status === 401 || error.code === "INVALID_EMAIL_OR_PASSWORD") {
-    return "E-mail ou senha incorretos.";
+    return "E-mail ou senha incorretos. Confira os dados e tente de novo.";
   }
   if (
     error.code === "USER_ALREADY_EXISTS" ||
@@ -51,30 +52,6 @@ function authErrorMessage(error: { status: number; code?: string }) {
     return "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
   }
   return error.status === 0 ? NETWORK_ERROR : GENERIC_ERROR;
-}
-
-// Only same-origin paths, so ?next= cannot redirect off-site. Defense in depth:
-// 1. The raw value must be one "/" followed by a char other than "/" or "\",
-//    with no ASCII control char (the URL parser strips tab/newline) and no
-//    backslash anywhere (browsers read "\" as "/").
-// 2. It must resolve on a fixed base's origin (catches "https:", "javascript:").
-// 3. The normalized pathname must not start with "//" or "/\": dot-segment
-//    removal turns "/..//host" into "//host", which is protocol-relative.
-// A fixed base keeps this pure and render-safe; only path, query and hash are used.
-const NEXT_BASE = "http://ruby.invalid";
-// biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is the point.
-const UNSAFE_CHARS = /[\u0000-\u001F\u007F\\]/;
-
-function safeNext(next: string | null) {
-  if (!next || !/^\/[^/\\]/.test(next) || UNSAFE_CHARS.test(next)) return null;
-  try {
-    const url = new URL(next, NEXT_BASE);
-    if (url.origin !== NEXT_BASE) return null;
-    if (/^\/[/\\]/.test(url.pathname)) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return null;
-  }
 }
 
 function GoogleMark() {
@@ -100,6 +77,9 @@ function GoogleMark() {
   );
 }
 
+// Rendered only on the client (Suspense around useSearchParams). Keep it that
+// way: a server-rendered copy could be submitted natively before hydration and
+// put the password in the URL as a GET query.
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
@@ -195,7 +175,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
         {isSignup ? "Criar conta" : "Entrar"}
       </h1>
       <p className="mt-2 text-muted-foreground">
@@ -212,17 +192,20 @@ export function AuthForm({ mode }: { mode: Mode }) {
         disabled={pending !== null}
       >
         {pending === "google" ? (
-          <LoaderCircle className="animate-spin" data-icon="inline-start" />
+          <LoaderCircle
+            className="motion-safe:animate-spin"
+            data-icon="inline-start"
+          />
         ) : (
           <GoogleMark />
         )}
-        Continuar com Google
+        {pending === "google" ? "Abrindo o Google…" : "Continuar com Google"}
       </Button>
 
       <div className="my-6 flex items-center gap-4 text-sm text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
         ou com e-mail
-        <span className="h-px flex-1 bg-border" />
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
       </div>
 
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
@@ -303,9 +286,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
           disabled={pending !== null}
         >
           {pending === "form" && (
-            <LoaderCircle className="animate-spin" data-icon="inline-start" />
+            <LoaderCircle
+              className="motion-safe:animate-spin"
+              data-icon="inline-start"
+            />
           )}
-          {isSignup ? "Criar conta" : "Entrar"}
+          {pending === "form"
+            ? isSignup
+              ? "Criando conta…"
+              : "Entrando…"
+            : isSignup
+              ? "Criar conta"
+              : "Entrar"}
         </Button>
       </form>
 

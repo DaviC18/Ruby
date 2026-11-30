@@ -118,6 +118,8 @@
   html {
     @apply font-sans;
     color-scheme: dark;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     caret-color: var(--link);
     scrollbar-color: oklch(0.35 0.012 20) transparent;
   }

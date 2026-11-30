@@ -15,8 +15,8 @@
 | Task | Status |
 |---|---|
 | 1–7 | Concluídas |
-| **7.1** (correção Drizzle 1.0) | **Pendente — fazer antes de seguir** |
-| 8 | Em andamento (telas de login e cadastro existem; falta E2E verde e `web-design-guidelines`) |
+| 7.1 (correção Drizzle 1.0) | Concluída |
+| 8 | Concluída (E2E verde, `web-design-guidelines` aplicado) |
 | 9 | Parcial (`onboarding` e `(painel)/inicio` existem com `lib/demo-data.ts`; faltam `proxy.ts`, `current-tenant` e E2E) |
 | 10–11 | Pendentes |
 
@@ -34,7 +34,7 @@
 - Toda tabela de negócio tem coluna `tenant_id` não nula; nenhuma query de negócio sem `tenantId`.
 - Validação de toda entrada HTTP com Zod (schemas em `packages/shared`).
 - Segredos só via env; `.env.example` versionado; nunca commitar `.env`.
-- Login: Better Auth com **Google** e **e-mail/senha**. O login com Google pede só escopos de identidade (`openid email profile`); Calendar/Drive ficam para a Fase 4 (passo separado).
+- Login: Better Auth com **Google** e **e-mail/senha**. O login com Google pede só escopos de identidade (`openid email profile`); Calendar/Drive ficam para a Fase 6 (passo separado).
 - Skills: `better-auth` para auth; `vercel-react-best-practices`, `shadcn` e `impeccable` no web; `web-design-guidelines` antes de concluir cada tela.
 - Constantes de plano (Free 30 / Pro R$90 300 / Empresarial R$300 1.500 atendimentos/mês) em `packages/shared/src/plans.ts`.
 

@@ -9,27 +9,29 @@
 
 | # | Plano | Entrega testável | Depende de | Status |
 |---|---|---|---|---|
-| 1 | `fase-1-fundacao-auth` | Monorepo, Postgres, API Fastify, Better Auth, tenants isolados, painel com login, onboarding, horários e serviços | — | **Em execução** (Tasks 1–7 ok; 7.1 pendente; 8 em andamento) |
+| 1 | `fase-1-fundacao-auth` | Monorepo, Postgres, API Fastify, Better Auth, tenants isolados, painel com login, onboarding, horários e serviços | — | **Em execução** (Tasks 1–8 ok; próxima: 9) |
 | 2 | `fase-2-whatsapp` | Embedded Signup (coexistência), webhook assinado, fila pg-boss (`inbound.process`, `outbound.send`), contatos, conversas e histórico no painel, resposta manual dentro da janela de 24h | 1 | A escrever |
 | 3 | `fase-3-menu-guiado` | Editor de menu no painel com pré-visualização; máquina de estados por conversa (expiração 30 min); opções agendar/remarcar/atendente/resposta fixa; pausa do bot; echoes da coexistência | 2 | A escrever |
-| 4 | `fase-4-google` | Conexão Google separada do login (Calendar + `drive.file`), tokens criptografados, free/busy, criação de eventos com Meet, sync incremental (watch + syncToken), planilha "Ruby — Agendamentos" | 1 | A escrever |
-| 5 | `fase-5-agendamento` | Cálculo de disponibilidade (horários − ocupado − antecedência 2h), fluxo agendar/remarcar/cancelar ponta a ponta, tela de Agendamentos | 3, 4 | A escrever |
-| 6 | `fase-6-automacoes` | Templates da Meta, confirmação, lembrete, pós-atendimento, resumo do dia, avisos ao dono, idempotência e cancelamento de jobs | 5 | A escrever |
+| 4 | `fase-4-agendamento` | Agenda interna do Ruby (tabela `appointment` como fonte da verdade, sem Google); disponibilidade = horários − agendamentos do Ruby − antecedência 2h; fluxo agendar/remarcar/cancelar ponta a ponta pelo WhatsApp; tela de Agendamentos | 3 | A escrever |
+| 5 | `fase-5-automacoes` | Templates da Meta, confirmação imediata, lembrete, pós-atendimento, resumo do dia, avisos ao dono, idempotência e cancelamento/reagendamento de jobs. Sem dependência do Google (`{link_meet}` e confirmação de eventos criados no Calendar ficam para a Fase 6) | 4 | A escrever |
+| 6 | `fase-6-google` | Conexão Google separada do login (Calendar + `drive.file`), tokens criptografados; free/busy somado à disponibilidade; espelhar agendamentos do Ruby como eventos (com Meet se online) e backfill dos futuros; sync incremental (watch + syncToken) importando eventos do dono como `appointment` origem `calendar`; confirmação "1 Confirmo / 2 Remarcar" para esses eventos; `{link_meet}` nas automações; planilha "Ruby — Agendamentos" | 5 | A escrever |
 | 7 | `fase-7-planos-cobranca` | Contagem de atendimentos (janela 24h, ciclo mensal), avisos 80%/100%, bloqueio ao atingir limite, Stripe Checkout + Portal + webhooks, `BillingProvider` | 2 | A escrever |
-| 8 | `fase-8-disparos` | Disparo para lista (planilha/tag), limite por plano, opt-out | 6, 7 | A escrever |
+| 8 | `fase-8-disparos` | Disparo para lista (planilha/tag), limite por plano, opt-out | 5, 6, 7 | A escrever |
 | 9 | `fase-9-painel-admin` | Notificações, tela Clientes, admin interno (`platform_admin`), exclusão/exportação de dados (LGPD) | 7 | A escrever |
 | 10 | `fase-10-lancamento` | Landing page (Taste + GSAP), polimento (Impeccable `/polish`, `/audit`), acessibilidade, E2E completos, deploy, checklist de verificação Meta/Google | todas | A escrever |
 | — | Mobile | Framework a definir pelo Davi após o web | 10 | Futuro |
 | — | IA | Texto livre substituindo o menu, plano superior | 10 | Futuro |
 
-Fases 2 e 4 podem andar em paralelo após a 1.
+**Ordem (revisada em 2026-11-30) [decisão do Davi]:** primeiro a automação de mensagens funcionando de ponta a ponta só com WhatsApp e agenda interna (Fases 2 → 3 → 4 → 5). Os utilitários do Google (Calendar, Meet, Planilhas) entram só depois, na Fase 6. O login com Google (só identidade) continua na Fase 1.
+
+A Fase 7 pode andar em paralelo com as Fases 3–6 depois da 2.
 
 ## O que vem do Mariana-Core em cada fase
 Tabela completa na spec, seção 8.7. Resumo:
-- **Fase 2:** `verify-webhook-signature`, `integrations/whatsapp/*`, `whatsapp-compliance`, logger/error-classification/retry, guardas de teste; lógica de dedup do webhook e da outbox com idempotência.
+- **Fase 2:** `verify-webhook-signature`, `integrations/whatsapp/*`, `whatsapp-compliance`, logger/error-classification/retry, `constant-time`, guardas de teste; lógica de dedup do webhook e da outbox com idempotência.
 - **Fase 3:** lógica de `active-conversation`, `session-rotation`, `inbound-message-batch`, `stale-tap-reply`.
-- **Fase 4:** `google-calendar-errors`, `calendar-connection-health`, `signed-token`; lógica do OAuth (`auth-google.ts`) e do `google-calendar-service` (evento + Meet).
-- **Fase 5:** lógica de `services/calendar/*` (disponibilidade, oferta com botões, confirmar/cancelar, expiração) e `appointment-service` (compensação).
+- **Fase 4:** lógica de `services/calendar/*` (disponibilidade, oferta com botões, confirmar/cancelar, expiração), sem as chamadas ao Google Calendar.
+- **Fase 6:** `google-calendar-errors`, `calendar-connection-health`, `signed-token`; lógica do OAuth (`auth-google.ts`), do `google-calendar-service` (evento + Meet) e da parte Calendar do `appointment-service` (compensação).
 - **Fase IA (futuro):** referência `services/flow-v2/`.
 
 Ao escrever o plano de cada fase, o agente lê os arquivos do Mariana listados e adapta para `tenant_id`, npm e Drizzle 1.0.
@@ -39,5 +41,5 @@ Ao escrever o plano de cada fase, o agente lê os arquivos do Mariana listados e
 
 ## Bloqueios externos (Davi)
 - Meta: Business verificado + Tech Provider + app com Embedded Signup — necessário para testes reais da Fase 2 (até lá, número de teste da Meta).
-- Google: tela de consentimento + verificação dos escopos sensíveis — necessário para lançamento (até lá, usuários de teste).
+- Google: tela de consentimento + verificação dos escopos sensíveis — necessário para a Fase 6 em produção e para o lançamento (até lá, usuários de teste).
 - Stripe: conta Brasil — necessário para a Fase 7 (até lá, modo teste).

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Chivo, Chivo_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   title: "Ruby",
   description: "Atendimento e agendamento pelo WhatsApp para o seu negócio.",
 };
+
+// Matches --background (oklch(0.115 0.005 20)) so the browser chrome blends in.
+export const viewport: Viewport = { themeColor: "#060504" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

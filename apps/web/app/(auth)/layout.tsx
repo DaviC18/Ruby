@@ -43,7 +43,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
               ].map(([time, name, status]) => (
                 <li key={time} className="flex items-baseline gap-4 py-2.5">
                   <span className="font-mono tabular-nums">{time}</span>
-                  <span className="flex-1 truncate">{name}</span>
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
                   <span
                     className={
                       status === "Remarcado"

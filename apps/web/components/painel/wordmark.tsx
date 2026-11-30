@@ -11,7 +11,9 @@ export function Wordmark() {
         priority
         className="h-7 w-auto"
       />
-      <span className="text-lg font-semibold tracking-tight">Ruby</span>
+      <span translate="no" className="text-lg font-semibold tracking-tight">
+        Ruby
+      </span>
     </span>
   );
 }

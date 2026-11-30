@@ -2,7 +2,7 @@
 
 **Data:** 2026-11-16
 **Autor:** Davi Curty (produto) · Claude (redação)
-**Status:** Em execução (Fase 1). Revisado em 2026-11-18: npm, versões fixadas, regras do Drizzle 1.0, reaproveitamento do Mariana-Core (8.7), questão da agenda (13).
+**Status:** Em execução (Fase 1). Revisado em 2026-11-18: npm, versões fixadas, regras do Drizzle 1.0, reaproveitamento do Mariana-Core (8.7), questão da agenda (13). Revisado em 2026-11-30: automação de mensagens antes dos utilitários do Google; agenda interna como fonte da verdade (6.2, 6.4, 10).
 
 > Legenda: itens marcados **[decisão do Davi]** foram definidos por ele. Itens marcados **[escolha do Claude]** foram propostos e aceitos em conversa ou são decisões menores tomadas na redação. Itens marcados **[a cargo do builder]** ficam livres para quem implementar.
 
@@ -48,7 +48,7 @@ O dono **não** conversa com o Ruby pelo WhatsApp na v1. [decisão do Davi]
 ### Anti-objetivos (falha mesmo que "funcione")
 - Um assinante ver qualquer dado de outro.
 - Mensagem automática enviada duas vezes ao mesmo cliente (lembrete duplicado) ou enviada fora do horário configurado.
-- Agendamento em horário já ocupado no Calendar.
+- Agendamento em horário já ocupado na agenda do Ruby ou, com Google conectado, no Calendar.
 - O dono ter que pedir ajuda ao Davi para configurar o básico.
 - Interface com cara genérica de "template de IA".
 
@@ -83,7 +83,7 @@ Unidade de cobrança: **atendimento** = uma conversa com **um cliente** dentro d
 2. Dados do negócio: nome, fuso, endereço, horário de funcionamento por dia da semana.
 3. Serviços: nome, duração, preço (opcional), modalidade (presencial/online).
 4. Conectar **WhatsApp** (Embedded Signup da Meta, com opção de coexistência).
-5. Conectar **Google** (passo separado do login; pede Calendar + `drive.file`). Escolher qual calendário usar.
+5. Conectar **Google** (opcional; passo separado do login; pede Calendar + `drive.file`). Escolher qual calendário usar. Entra na Fase 6; até lá o Ruby funciona só com a agenda interna.
 6. Montar o **menu** (vem pré-preenchido com um padrão).
 7. Ligar automações (vêm com padrões sensatos).
 8. Escolher plano (Free por padrão).
@@ -94,19 +94,20 @@ Checklist de onboarding visível no painel até ser concluído.
 - Primeira mensagem do cliente (ou palavra "menu") → Ruby envia saudação + opções.
 - Opções padrão: **1 Agendar · 2 Remarcar/Cancelar · 3 Falar com atendente**. O dono pode renomear, reordenar, desativar e adicionar opções do tipo **"resposta fixa"** (ex.: endereço, preços, horário).
 - Preferir **mensagens interativas** do WhatsApp (botões/listas); aceitar também o número digitado.
-- Fluxo **Agendar**: escolher serviço → escolher dia (próximos N dias com vaga) → escolher horário livre → pedir nome (se cliente novo) → confirmar → criar evento.
+- Fluxo **Agendar**: escolher serviço → escolher dia (próximos N dias com vaga) → escolher horário livre → pedir nome (se cliente novo) → confirmar → criar `appointment` (e, com Google conectado, o evento no Calendar).
 - Fluxo **Remarcar/Cancelar**: lista os agendamentos futuros do telefone → cancelar ou voltar ao fluxo Agendar.
 - Fluxo **Atendente**: pausa o bot para aquele cliente por X horas (configurável, default 12h) e notifica o dono. O dono responde pelo app WhatsApp Business no celular (coexistência) ou pelo painel.
 - Mensagem fora do menu → reenviar menu ("Não entendi. Escolha uma opção:").
-- **Disponibilidade** = horário de funcionamento − eventos ocupados no Google Calendar (free/busy) − agendamentos do Ruby, respeitando duração do serviço e antecedência mínima (default 2h). [escolha do Claude]
+- **Agenda interna é a fonte da verdade:** a tabela `appointment` decide o que está ocupado. O Google Calendar, quando conectado, é espelho e fonte extra de ocupação, nunca pré-requisito para agendar. [escolha do Claude, decorrente da ordem decidida pelo Davi em 2026-11-30]
+- **Disponibilidade** = horário de funcionamento − agendamentos do Ruby − (com Google conectado) eventos ocupados no Calendar (free/busy), respeitando duração do serviço e antecedência mínima (default 2h). [escolha do Claude]
 - Conversa tem **estado** (máquina de estados por cliente) com expiração (default 30 min sem resposta → volta ao início).
 
 ### 6.3 Automações (modelos prontos) [escolha do Claude, aceita]
 Cada uma: ligar/desligar, editar texto (com variáveis `{nome}`, `{servico}`, `{data}`, `{hora}`, `{link_meet}`, `{negocio}`), ajustar tempo.
 
 **Para clientes**
-1. **Confirmação de agendamento** — imediata ao agendar; para eventos criados direto no Calendar pelo dono, pedido de confirmação "1 Confirmo / 2 Remarcar" X horas antes (default 24h).
-2. **Lembrete** — X horas antes (default 2h), com link do Meet se online.
+1. **Confirmação de agendamento** — imediata ao agendar; para eventos criados direto no Calendar pelo dono, pedido de confirmação "1 Confirmo / 2 Remarcar" X horas antes (default 24h) (esta parte depende do Google, Fase 6).
+2. **Lembrete** — X horas antes (default 2h), com link do Meet se online (`{link_meet}` só passa a ter valor na Fase 6).
 3. **Pós-atendimento** — X horas depois (default 3h), agradecimento/pedido de avaliação (link configurável).
 4. **Disparo para lista** — mensagem (template) para contatos de uma planilha ou de uma tag; só planos pagos; respeita limite.
 
@@ -117,6 +118,7 @@ Cada uma: ligar/desligar, editar texto (com variáveis `{nome}`, `{servico}`, `{
 Toda automação agendada roda via **pg-boss** com chave de idempotência (`automacao + agendamento + tipo`) para nunca enviar em dobro. Se o agendamento é cancelado/remarcado, jobs pendentes são cancelados/reagendados.
 
 ### 6.4 Integração Google
+Entra depois das automações (Fase 6) [decisão do Davi]. Ao conectar, os agendamentos futuros já existentes no Ruby viram eventos no Calendar (backfill).
 - **Calendar:** ler free/busy; criar/atualizar/cancelar eventos; adicionar **Google Meet** (conferenceData) quando serviço é online; receber mudanças feitas pelo dono direto no Calendar (push notifications/watch, com sincronização incremental via `syncToken`; fallback polling a cada 10 min). [escolha do Claude]
 - **Planilhas:** o Ruby cria uma planilha "Ruby — Agendamentos" no Drive do dono e acrescenta uma linha por agendamento/alteração (data, cliente, telefone, serviço, status). Opcional: planilha "Ruby — Contatos". Disparo para lista pode ler contatos de planilha **criada ou escolhida via Picker** (compatível com `drive.file`).
 - Tokens OAuth (refresh token) guardados criptografados no banco; renovação automática; se revogado → marcar integração como desconectada e avisar o dono.
@@ -252,8 +254,8 @@ O Mariana-Core (`github.com/DaviC18/Mariana-Core`, `apps/api`) usa o mesmo stack
 | `integrations/whatsapp/{whatsapp-client,whatsapp-errors,whatsapp-types,whatsapp-service}.ts` | Envio pela Cloud API, timeout e classificação de erro | 2 |
 | `services/conversations/whatsapp-compliance.ts` | Janela de 24h e opt-out | 2 |
 | `lib/logger.ts`, `lib/error-classification.ts`, `utils/retry-backoff.ts` | Logs com segredos mascarados, retry | 2 |
-| `lib/security/{constant-time,signed-token}.ts` | Comparação segura, state OAuth assinado | 2, 4 |
-| `integrations/google-calendar/{google-calendar-errors,calendar-connection-health}.ts` | Token revogado (`invalid_grant`), reconexão | 4 |
+| `lib/security/{constant-time,signed-token}.ts` | Comparação segura, state OAuth assinado | 2, 6 |
+| `integrations/google-calendar/{google-calendar-errors,calendar-connection-health}.ts` | Token revogado (`invalid_grant`), reconexão | 6 |
 | `tests/support/` (guarda de banco de teste, bloqueio de rede) | Testes seguros | 2 |
 
 **Portar a lógica, reescrevendo com `tenant_id`**
@@ -262,11 +264,11 @@ O Mariana-Core (`github.com/DaviC18/Mariana-Core`, `apps/api`) usa o mesmo stack
 | `routes/whatsapp/webhook-whatsapp.ts` + tabela `whatsapp_webhook_events` (dedup) | Webhook com deduplicação | 2 |
 | `services/messaging/outbound-messages.ts` (outbox com lease e chave de idempotência) | `outbound.send` no pg-boss com chave de idempotência | 2 |
 | `services/conversations/{active-conversation,session-rotation,inbound-message-batch,stale-tap-reply}.ts` | Conversa ativa única, agrupamento de mensagens, toque em botão antigo | 3 |
-| `routes/google-calendar/auth-google.ts` (state assinado + cookie de nonce) | Conexão Google separada do login | 4 |
-| `integrations/google-calendar/google-calendar-service.ts` (evento + Meet, `getMeetLink`) | Criação de eventos e Meet | 4 |
-| `services/calendar/{availability,scheduling-availability,scheduling-offer-service,scheduling-choice-service,scheduling-confirmation-service,scheduling-cancellation-service,scheduling-session-expiration}.ts` | Disponibilidade, oferta com botões, confirmar e cancelar | 5 |
-| `services/calendar/appointment-service.ts` (Calendar + banco + compensação) | Criação do agendamento | 5 |
-| `apps/web/src/components/{layout,ui,conversations,appointments}` | Ponto de partida de telas (depois o Impeccable) | 2, 5, 9 |
+| `routes/google-calendar/auth-google.ts` (state assinado + cookie de nonce) | Conexão Google separada do login | 6 |
+| `integrations/google-calendar/google-calendar-service.ts` (evento + Meet, `getMeetLink`) | Criação de eventos e Meet | 6 |
+| `services/calendar/{availability,scheduling-availability,scheduling-offer-service,scheduling-choice-service,scheduling-confirmation-service,scheduling-cancellation-service,scheduling-session-expiration}.ts` | Disponibilidade, oferta com botões, confirmar e cancelar (sem chamadas ao Google; free/busy entra na Fase 6) | 4 |
+| `services/calendar/appointment-service.ts` (Calendar + banco + compensação) | Criação do agendamento: parte do banco na Fase 4; parte Calendar e compensação na Fase 6 | 4, 6 |
+| `apps/web/src/components/{layout,ui,conversations,appointments}` | Ponto de partida de telas (depois o Impeccable) | 2, 4, 9 |
 
 **Não portar na v1:** `ai/*`, base de conhecimento de consórcio e Ademicon, qualificação de leads, ingestão por Meta/Google Ads, `generateMarianaResponse`. Referência para a fase de IA: `services/flow-v2/` (roteador com listas fechadas de intenção antes de chamar o modelo).
 
@@ -302,7 +304,7 @@ Regras: **Impeccable no painel; Taste só na landing** (evitar regras conflitant
 - Commits pequenos e convencionais (`feat:`, `fix:`, `chore:`...).
 
 ## 10. Fases de entrega [escolha do Claude]
-A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md`. Resumo: (1) fundação + auth + tenants + horários/serviços → (2) WhatsApp → (3) menu guiado → (4) Google → (5) agendamento ponta a ponta → (6) automações → (7) planos e Stripe → (8) disparos → (9) painel completo e admin → (10) landing, polimento e lançamento → depois: mobile e IA.
+A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md`. Resumo: (1) fundação + auth + tenants + horários/serviços → (2) WhatsApp → (3) menu guiado → (4) agendamento ponta a ponta com agenda interna → (5) automações → (6) Google (Calendar, Meet, Planilhas) → (7) planos e Stripe → (8) disparos → (9) painel completo e admin → (10) landing, polimento e lançamento → depois: mobile e IA.
 
 ## 11. Dependências externas (bloqueiam lançamento, não desenvolvimento)
 - Conta Meta Business verificada + cadastro como **Tech Provider** + app Meta com WhatsApp e Embedded Signup — **Davi**.
@@ -319,7 +321,7 @@ A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md
 ## 13. Questões em aberto
 
 **Bloqueia o plano da Fase 2 em diante (decidir antes):**
-- **Agenda por negócio ou por profissional?** Opção A: um Google Calendar por negócio. Opção B: cada profissional (barbeiro, dentista) com o próprio Calendar, e o cliente escolhe o profissional ou recebe o primeiro livre, como os consultores do Mariana. A opção B acrescenta a tabela `professional`, a relação serviço × profissional, `google_connection` por profissional e um passo "escolher profissional" no menu.
+- **Agenda por negócio ou por profissional?** Opção A: uma agenda por negócio (e um Google Calendar por negócio na Fase 6). Opção B: cada profissional (barbeiro, dentista) com a própria agenda (e o próprio Calendar na Fase 6), e o cliente escolhe o profissional ou recebe o primeiro livre, como os consultores do Mariana. A opção B acrescenta a tabela `professional`, a relação serviço × profissional, `appointment.professional_id`, `google_connection` por profissional e um passo "escolher profissional" no menu.
 
 **Não bloqueiam a v1:**
 - Limites exatos de disparo para lista por plano.
