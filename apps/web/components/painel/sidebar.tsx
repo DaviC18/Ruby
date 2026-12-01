@@ -85,7 +85,7 @@ export function Sidebar({ businessName }: { businessName: string }) {
       {/* The nav renders twice (rail + mobile drawer), so no ids here. */}
       <p
         aria-hidden="true"
-        className="mt-5 mb-1 px-3 text-xs font-medium tracking-wide text-sidebar-muted uppercase"
+        className="mt-5 mb-1 px-3 text-xs font-semibold text-sidebar-muted"
       >
         Configurações
       </p>
