@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      # Same as docker-compose's db_test: unit, integration and E2E tests all
+      # use postgres://ruby:ruby@localhost:5433/ruby_test.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ruby
+          POSTGRES_PASSWORD: ruby
+          POSTGRES_DB: ruby_test
+          TZ: UTC
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U ruby -d ruby_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL_TEST: postgres://ruby:ruby@localhost:5433/ruby_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint (Biome)
+        run: npx biome check .
+
+      - name: Typecheck
+        run: npm run typecheck --workspaces --if-present
+
+      - name: Unit and integration tests
+        run: npm test --workspaces --if-present
+
+      - name: Install Playwright browser
+        run: npx -w @ruby/web playwright install --with-deps chromium
+
+      # playwright.config.ts migrates ruby_test, starts the API (3433) and a
+      # production build of the web (3100), and stops both at the end.
+      - name: E2E (Playwright)
+        run: npx -w @ruby/web playwright test
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          retention-days: 7

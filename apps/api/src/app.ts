@@ -27,7 +27,18 @@ export async function buildApp({ db, env }: AppDeps): Promise<FastifyInstance> {
 
 	await app.register(helmet);
 	await app.register(cors, { origin: env.WEB_URL, credentials: true });
-	await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
+	// Keyed per signed-in user, else per IP: the web's Server Components call
+	// from the Next server's single IP, so an IP bucket would be shared by every
+	// owner. The plugin hooks each route's onRequest, which runs after the
+	// app-wide auth hook has resolved request.session (and before requireAuth
+	// can answer 401), so a forged session cookie still lands in the IP bucket.
+	await app.register(rateLimit, {
+		max: 100,
+		timeWindow: "1 minute",
+		hook: "onRequest",
+		keyGenerator: (request) =>
+			request.session ? `user:${request.session.user.id}` : `ip:${request.ip}`,
+	});
 
 	app.setErrorHandler((error, _request, reply) => {
 		if (error instanceof ZodError) {
