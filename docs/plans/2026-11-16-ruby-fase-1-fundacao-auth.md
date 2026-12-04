@@ -19,7 +19,7 @@
 | 8 | Concluída (E2E verde, `web-design-guidelines` aplicado) |
 | 9 | Concluída (`proxy.ts`, `current-tenant`, onboarding real, E2E verde; agenda/uso do Início seguem com `lib/demo-data.ts`; horários/serviços são placeholders até a Task 10) |
 | 10 | Concluída (telas de horários e serviços, E2E verde) |
-| 11 | Pendente |
+| 11 | Concluída (CI, README, verificação local verde, code review da branch e correções) |
 
 ## Global Constraints
 
@@ -42,7 +42,7 @@
 ## Review Focus
 
 1. **Usuário autenticado tentando acessar dados de outro tenant** (trocando o id na URL ou no header) → deve receber 404, nunca os dados. Teste: Task 6.
-2. **Mesmo e-mail cadastrado por senha e depois entrando com Google** → deve cair na mesma conta (account linking), não criar usuário duplicado. Teste: Task 5.
+2. **Mesmo e-mail cadastrado por senha e depois entrando com Google** → nunca cria usuário duplicado. Sem verificação de e-mail (decisão do Davi, 2026-12-04: quem não usa Google entra só com e-mail e senha; sem provedor de envio), o Better Auth recusa o vínculo com a conta de senha não verificada (proteção contra pre-account hijack) e o dono volta a `/entrar` com "Este e-mail já tem conta com senha. Entre com e-mail e senha." O vínculo automático só ocorre com e-mail local verificado. Testes: Task 5 (`auth.test.ts`) e E2E `auth.spec.ts`.
 3. **Horário de funcionamento com fechamento antes da abertura ou intervalos sobrepostos no mesmo dia** → rejeitado com mensagem em pt-BR. Teste: Task 7.
 4. **Usuário logado sem nenhum negócio criado acessando o painel** → redirecionado ao onboarding, sem erro 500. Teste: Task 9.
 5. **Sessão expirada no meio do uso do painel** → redirecionado ao login, preservando a página de retorno. Teste: Task 9.

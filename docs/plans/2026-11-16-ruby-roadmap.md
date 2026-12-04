@@ -9,7 +9,7 @@
 
 | # | Plano | Entrega testável | Depende de | Status |
 |---|---|---|---|---|
-| 1 | `fase-1-fundacao-auth` | Monorepo, Postgres, API Fastify, Better Auth, tenants isolados, painel com login, onboarding, horários e serviços | — | **Em execução** (Tasks 1–10 ok; próxima: 11) |
+| 1 | `fase-1-fundacao-auth` | Monorepo, Postgres, API Fastify, Better Auth, tenants isolados, painel com login, onboarding, horários e serviços | — | **Concluída** (Tasks 1–11 ok; aguardando commit e revisão do Davi) |
 | 2 | `fase-2-whatsapp` | Embedded Signup (coexistência), webhook assinado, fila pg-boss (`inbound.process`, `outbound.send`), contatos, conversas e histórico no painel, resposta manual dentro da janela de 24h | 1 | A escrever |
 | 3 | `fase-3-menu-guiado` | Editor de menu no painel com pré-visualização; máquina de estados por conversa (expiração 30 min); opções agendar/remarcar/atendente/resposta fixa; pausa do bot; echoes da coexistência | 2 | A escrever |
 | 4 | `fase-4-agendamento` | Agenda interna do Ruby (tabela `appointment` como fonte da verdade, sem Google); disponibilidade = horários − agendamentos do Ruby − antecedência 2h; fluxo agendar/remarcar/cancelar ponta a ponta pelo WhatsApp; tela de Agendamentos | 3 | A escrever |

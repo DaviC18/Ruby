@@ -59,12 +59,20 @@ function fakeIdToken(claims: Record<string, unknown>): string {
  * authorization URL and state cookie, then /auth/callback/google completes it.
  * Only the network call to Google's token endpoint is mocked.
  */
-async function googleSignIn(email: string, sub: string) {
+async function googleSignIn(
+	email: string,
+	sub: string,
+	extra: Record<string, string> = {},
+) {
 	const start = await app.inject({
 		method: "POST",
 		url: "/auth/sign-in/social",
 		headers: { origin: "http://localhost:3000" },
-		payload: { provider: "google", callbackURL: "http://localhost:3000/" },
+		payload: {
+			provider: "google",
+			callbackURL: "http://localhost:3000/",
+			...extra,
+		},
 	});
 	expect(start.statusCode).toBe(200);
 	const authUrl = new URL(start.json().url);
@@ -289,6 +297,23 @@ describe("Google account linking (Review Focus #2)", () => {
 		expect(callback.statusCode).toBe(302);
 		expect(callback.headers.location).toMatch(/error=account_not_linked/);
 		expect(await countRows()).toEqual({ users: 1, accounts: 1 });
+	});
+
+	// The panel passes errorCallbackURL so the owner lands back on /entrar (with
+	// their ?next=) and reads the refusal in pt-BR, not on Better Auth's page.
+	it("sends a refused link back to the panel's errorCallbackURL", async () => {
+		await signUpAndLogin(app, "ana@x.com");
+
+		const callback = await googleSignIn("ana@x.com", "google-sub-ana", {
+			errorCallbackURL: "http://localhost:3000/entrar?next=%2Fconfiguracoes",
+		});
+		expect(callback.statusCode).toBe(302);
+		const location = new URL(String(callback.headers.location));
+		expect(location.origin + location.pathname).toBe(
+			"http://localhost:3000/entrar",
+		);
+		expect(location.searchParams.get("next")).toBe("/configuracoes");
+		expect(location.searchParams.get("error")).toBe("account_not_linked");
 	});
 
 	it("creates a new user on first Google sign-in", async () => {

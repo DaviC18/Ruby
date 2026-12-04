@@ -33,6 +33,17 @@ const NETWORK_ERROR =
 const GENERIC_ERROR = "Algo deu errado. Tente de novo em instantes.";
 const GOOGLE_ERROR = "Não foi possível continuar com o Google. Tente de novo.";
 
+// A refused Google sign-in comes back to /entrar as ?error=<code>.
+// account_not_linked: the e-mail already has a password account, and Better Auth
+// will not attach Google to it while the e-mail is unverified (pre-hijack guard).
+function googleErrorMessage(code: string | null) {
+  if (!code) return null;
+  if (code === "account_not_linked") {
+    return "Este e-mail já tem conta com senha. Entre com e-mail e senha.";
+  }
+  return GOOGLE_ERROR;
+}
+
 // Better Auth answers in English; the owner only ever sees pt-BR.
 // Unknown e-mail and wrong password share one message (no account probing).
 function authErrorMessage(error: { status: number; code?: string }) {
@@ -82,10 +93,13 @@ function GoogleMark() {
 // put the password in the URL as a GET query.
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const searchParams = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
   const id = useId();
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(() =>
+    googleErrorMessage(searchParams.get("error")),
+  );
   const [pending, setPending] = useState<"form" | "google" | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -143,6 +157,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
         provider: "google",
         // Google covers sign-up and sign-in alike; /inicio sorts them out.
         callbackURL: `${window.location.origin}${next ?? "/inicio"}`,
+        // Refusals land on /entrar (keeping ?next=) instead of Better Auth's
+        // English error page on the API domain.
+        errorCallbackURL: `${window.location.origin}/entrar${
+          next ? `?next=${encodeURIComponent(next)}` : ""
+        }`,
       });
       if (error) {
         setFormError(error.status === 0 ? NETWORK_ERROR : GOOGLE_ERROR);

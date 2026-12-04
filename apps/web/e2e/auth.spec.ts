@@ -110,3 +110,25 @@ test("entrar volta para ?next= quando é um caminho interno", async ({
   await fillLogin(page, email, password);
   await expect(page).toHaveURL(/\/onboarding\?de=next$/);
 });
+
+// Better Auth sends a refused Google sign-in back to errorCallbackURL with
+// ?error=...; the owner must read it in pt-BR on /entrar.
+test("google recusado por conta com senha mostra o motivo em pt-BR", async ({
+  page,
+}) => {
+  await page.goto("/entrar?error=account_not_linked");
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: "Este e-mail já tem conta com senha. Entre com e-mail e senha.",
+    }),
+  ).toBeVisible();
+});
+
+test("outro erro do google mostra a mensagem genérica", async ({ page }) => {
+  await page.goto("/entrar?error=access_denied");
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: "Não foi possível continuar com o Google. Tente de novo.",
+    }),
+  ).toBeVisible();
+});
