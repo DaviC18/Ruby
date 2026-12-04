@@ -3,7 +3,7 @@ import { eq, like, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "./client";
-import { membership, service, tenant, user } from "./schema";
+import { businessHours, membership, service, tenant, user } from "./schema";
 
 const TEST_URL =
 	process.env.DATABASE_URL_TEST ??
@@ -61,7 +61,7 @@ describe("tenant schema", () => {
 			name: "Corte",
 			durationMin: 30,
 			priceBrlCents: 5000,
-			modality: "presencial",
+			modality: "in_person",
 		});
 		expect(
 			await db.select().from(service).where(eq(service.tenantId, t.id)),
@@ -129,5 +129,65 @@ describe("tenant schema", () => {
 			sql`insert into tenant (name, slug) values ('Studio TZ', ${`${SLUG_PREFIX}tz`}) returning timezone`,
 		);
 		expect(rows[0]?.timezone).toBe("America/Sao_Paulo");
+	});
+});
+
+// Zod guards the API, but the database must refuse the same bad values so a
+// bug or a manual write cannot store something the DTOs fail to parse.
+describe("check constraints", () => {
+	const CHECK_VIOLATION = { cause: { code: "23514" } };
+	let tenantId: string;
+
+	beforeAll(async () => {
+		const [t] = await db
+			.insert(tenant)
+			.values({ name: "Studio Checks", slug: `${SLUG_PREFIX}checks` })
+			.returning();
+		if (!t) throw new Error("tenant not inserted");
+		tenantId = t.id;
+	});
+
+	it("rejects an unknown plan_id", async () => {
+		await expect(
+			db.execute(
+				sql`insert into tenant (name, slug, plan_id) values ('X', ${`${SLUG_PREFIX}plan`}, 'gold')`,
+			),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
+	it("rejects a weekday outside 0-6", async () => {
+		await expect(
+			db
+				.insert(businessHours)
+				.values({ tenantId, weekday: 7, open: "09:00", close: "18:00" }),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
+	it("rejects business hours closing before they open", async () => {
+		await expect(
+			db
+				.insert(businessHours)
+				.values({ tenantId, weekday: 1, open: "18:00", close: "09:00" }),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
+	it("rejects an unknown service modality", async () => {
+		await expect(
+			db.execute(
+				sql`insert into service (tenant_id, name, duration_min, modality) values (${tenantId}, 'Corte', 30, 'presencial')`,
+			),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
+	it("rejects a non-positive duration and a negative price", async () => {
+		const base = { tenantId, name: "Corte", modality: "in_person" as const };
+		await expect(
+			db.insert(service).values({ ...base, durationMin: 0 }),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+		await expect(
+			db
+				.insert(service)
+				.values({ ...base, durationMin: 30, priceBrlCents: -1 }),
+		).rejects.toMatchObject(CHECK_VIOLATION);
 	});
 });

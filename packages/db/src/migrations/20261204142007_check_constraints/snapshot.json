@@ -1,0 +1,195 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "33b2c788-f151-48ab-98fa-556706c9b02a",
+  "prevIds": [
+    "79f9fc73-bd65-43bf-8309-f9459cf7d9e0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "business_hours"
+      ],
+      "writes": [
+        "s|ck|public.business_hours.business_hours_weekday_check",
+        "n|ck|public.business_hours.business_hours_weekday_check",
+        "e|ck|public.business_hours.business_hours_weekday_check",
+        "n|con|public.business_hours.business_hours_weekday_check"
+      ],
+      "reads": [
+        "n|tbl|public.business_hours",
+        "n|sch|public",
+        "n|col|public.business_hours.weekday"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "business_hours"
+      ],
+      "writes": [
+        "s|ck|public.business_hours.business_hours_close_after_open_check",
+        "n|ck|public.business_hours.business_hours_close_after_open_check",
+        "e|ck|public.business_hours.business_hours_close_after_open_check",
+        "n|con|public.business_hours.business_hours_close_after_open_check"
+      ],
+      "reads": [
+        "n|tbl|public.business_hours",
+        "n|sch|public",
+        "n|col|public.business_hours.close",
+        "n|col|public.business_hours.open"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "service"
+      ],
+      "writes": [
+        "s|ck|public.service.service_modality_check",
+        "n|ck|public.service.service_modality_check",
+        "e|ck|public.service.service_modality_check",
+        "n|con|public.service.service_modality_check"
+      ],
+      "reads": [
+        "n|tbl|public.service",
+        "n|sch|public",
+        "n|col|public.service.modality"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "service"
+      ],
+      "writes": [
+        "s|ck|public.service.service_duration_min_check",
+        "n|ck|public.service.service_duration_min_check",
+        "e|ck|public.service.service_duration_min_check",
+        "n|con|public.service.service_duration_min_check"
+      ],
+      "reads": [
+        "n|tbl|public.service",
+        "n|sch|public",
+        "n|col|public.service.duration_min"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "service"
+      ],
+      "writes": [
+        "s|ck|public.service.service_price_brl_cents_check",
+        "n|ck|public.service.service_price_brl_cents_check",
+        "e|ck|public.service.service_price_brl_cents_check",
+        "n|con|public.service.service_price_brl_cents_check"
+      ],
+      "reads": [
+        "n|tbl|public.service",
+        "n|sch|public",
+        "n|col|public.service.price_brl_cents"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tenant"
+      ],
+      "writes": [
+        "s|ck|public.tenant.tenant_plan_id_check",
+        "n|ck|public.tenant.tenant_plan_id_check",
+        "e|ck|public.tenant.tenant_plan_id_check",
+        "n|con|public.tenant.tenant_plan_id_check"
+      ],
+      "reads": [
+        "n|tbl|public.tenant",
+        "n|sch|public",
+        "n|col|public.tenant.plan_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "business_hours",
+        "name": "business_hours_weekday_check",
+        "value": "\"weekday\" between 0 and 6",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "business_hours",
+        "name": "business_hours_close_after_open_check",
+        "value": "\"close\" > \"open\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service",
+        "name": "service_modality_check",
+        "value": "\"modality\" in ('in_person', 'online')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service",
+        "name": "service_duration_min_check",
+        "value": "\"duration_min\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service",
+        "name": "service_price_brl_cents_check",
+        "value": "\"price_brl_cents\" is null or \"price_brl_cents\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tenant",
+        "name": "tenant_plan_id_check",
+        "value": "\"plan_id\" in ('free', 'pro', 'business')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "uniques\u0000[\"public\",\"membership\",\"membership_tenant_id_user_id_unique\"]",
+      "set": {
+        "nameExplicit": true
+      }
+    }
+  ]
+}

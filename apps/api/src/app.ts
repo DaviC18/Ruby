@@ -23,6 +23,7 @@ export type AppDeps = { db: Db; env: Env };
 export async function buildApp({ db, env }: AppDeps): Promise<FastifyInstance> {
 	const app = Fastify({
 		logger: env.NODE_ENV === "test" ? false : { level: "info" },
+		trustProxy: env.TRUST_PROXY,
 	});
 
 	await app.register(helmet);
@@ -40,13 +41,20 @@ export async function buildApp({ db, env }: AppDeps): Promise<FastifyInstance> {
 			request.session ? `user:${request.session.user.id}` : `ip:${request.ip}`,
 	});
 
-	app.setErrorHandler((error, _request, reply) => {
+	app.setErrorHandler((error, request, reply) => {
 		if (error instanceof ZodError) {
 			return reply
 				.status(400)
 				.send({ error: "validation", issues: error.issues });
 		}
-		return reply.send(error);
+		// Fastify's own 4xx answers (malformed JSON, 429...) are safe to pass on;
+		// anything else may carry database or internal details, so it is only logged.
+		const status = (error as { statusCode?: number }).statusCode;
+		if (status !== undefined && status >= 400 && status < 500) {
+			return reply.send(error);
+		}
+		request.log.error(error);
+		return reply.status(500).send({ error: "internal" });
 	});
 
 	app.decorate("db", db);

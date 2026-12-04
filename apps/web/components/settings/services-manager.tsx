@@ -42,6 +42,11 @@ const MESSAGES: Record<Field, string> = {
 
 const SAVE_ERROR = "Não foi possível salvar. Tente de novo.";
 
+// Same order as GET /v1/services.
+function sortByName(list: ServiceDto[]): ServiceDto[] {
+  return list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
 function toDraft(s: ServiceDto): Draft {
   return {
     name: s.name,
@@ -114,7 +119,10 @@ export function ServicesManager({ initial }: { initial: ServiceDto[] }) {
         setFormError(SAVE_ERROR);
         return;
       }
-      setServices(result.data);
+      const saved = result.data;
+      setServices((current) =>
+        sortByName([...current.filter((s) => s.id !== saved.id), saved]),
+      );
       reset();
     });
   }
@@ -127,7 +135,7 @@ export function ServicesManager({ initial }: { initial: ServiceDto[] }) {
         setListError("Não foi possível remover o serviço. Tente de novo.");
         return;
       }
-      setServices(result.data);
+      setServices((current) => current.filter((s) => s.id !== serviceId));
       setConfirmingId(null);
       if (editingId === serviceId) reset();
     });

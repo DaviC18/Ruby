@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
 	boolean,
+	check,
 	index,
 	integer,
 	pgTable,
@@ -43,7 +45,11 @@ export const businessHours = pgTable(
 		open: time("open").notNull(),
 		close: time("close").notNull(),
 	},
-	(t) => [index("business_hours_tenant_id_idx").on(t.tenantId)],
+	(t) => [
+		index("business_hours_tenant_id_idx").on(t.tenantId),
+		check("business_hours_weekday_check", sql`${t.weekday} between 0 and 6`),
+		check("business_hours_close_after_open_check", sql`${t.close} > ${t.open}`),
+	],
 );
 
 export const service = pgTable(
@@ -56,13 +62,24 @@ export const service = pgTable(
 		name: text("name").notNull(),
 		durationMin: integer("duration_min").notNull(),
 		priceBrlCents: integer("price_brl_cents"),
-		modality: text("modality").notNull(),
+		modality: text("modality", { enum: ["in_person", "online"] }).notNull(),
 		active: boolean("active").notNull().default(true),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
 	},
-	(t) => [index("service_tenant_id_idx").on(t.tenantId)],
+	(t) => [
+		index("service_tenant_id_idx").on(t.tenantId),
+		check(
+			"service_modality_check",
+			sql`${t.modality} in ('in_person', 'online')`,
+		),
+		check("service_duration_min_check", sql`${t.durationMin} > 0`),
+		check(
+			"service_price_brl_cents_check",
+			sql`${t.priceBrlCents} is null or ${t.priceBrlCents} >= 0`,
+		),
+	],
 );
 
 export type Membership = typeof membership.$inferSelect;

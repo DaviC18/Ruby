@@ -64,6 +64,11 @@ describe("app", () => {
 			const body = z.object({ name: z.string().min(1) }).parse(req.body);
 			return { name: body.name };
 		});
+		app.get("/__test/boom", async () => {
+			throw new Error(
+				'duplicate key value violates unique constraint "tenant_slug_key"',
+			);
+		});
 		await app.ready();
 	});
 
@@ -90,6 +95,22 @@ describe("app", () => {
 		expect(body.issues[0].path).toEqual(["name"]);
 	});
 
+	it("hides internal error details behind 500 { error: 'internal' }", async () => {
+		const res = await app.inject({ method: "GET", url: "/__test/boom" });
+		expect(res.statusCode).toBe(500);
+		expect(res.json()).toEqual({ error: "internal" });
+	});
+
+	it("keeps Fastify's own 4xx answers, such as malformed JSON", async () => {
+		const res = await app.inject({
+			method: "POST",
+			url: "/__test/validate",
+			headers: { "content-type": "application/json" },
+			payload: "{",
+		});
+		expect(res.statusCode).toBe(400);
+	});
+
 	it("allows CORS from WEB_URL with credentials", async () => {
 		const res = await app.inject({
 			method: "GET",
@@ -100,5 +121,38 @@ describe("app", () => {
 			"http://localhost:3000",
 		);
 		expect(res.headers["access-control-allow-credentials"]).toBe("true");
+	});
+});
+
+describe("session cookie domain", () => {
+	const signUpCookies = async (app: FastifyInstance) => {
+		const res = await app.inject({
+			method: "POST",
+			url: "/auth/sign-up/email",
+			headers: { origin: "http://localhost:3000" },
+			payload: { email: "ana@x.com", password: "password123", name: "ana" },
+		});
+		expect(res.statusCode).toBe(200);
+		return ([] as string[]).concat(res.headers["set-cookie"] ?? []).join("\n");
+	};
+
+	// In production the panel (app.<domain>) and the API (api.<domain>) share
+	// the session, so the cookie must be scoped to the parent domain.
+	it("scopes the session cookie to COOKIE_DOMAIN when set", async () => {
+		const app = await testApp({ COOKIE_DOMAIN: "ruby.app" });
+		try {
+			expect(await signUpCookies(app)).toMatch(/Domain=\.?ruby\.app/i);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it("keeps the cookie host-only without COOKIE_DOMAIN", async () => {
+		const app = await testApp();
+		try {
+			expect(await signUpCookies(app)).not.toMatch(/Domain=/i);
+		} finally {
+			await app.close();
+		}
 	});
 });

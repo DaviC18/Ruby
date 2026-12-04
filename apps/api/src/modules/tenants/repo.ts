@@ -95,5 +95,5 @@ export async function findMemberTenant(
 			and(eq(membership.tenantId, tenantId), eq(membership.userId, userId)),
 		)
 		.limit(1);
-	return row ? { ...row, planId: row.planId as PlanId } : null;
+	return row ?? null;
 }

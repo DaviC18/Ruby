@@ -10,6 +10,14 @@ const envSchema = z
 		// but required when NODE_ENV=production; see the refinement below.
 		GOOGLE_CLIENT_ID: z.string().default(""),
 		GOOGLE_CLIENT_SECRET: z.string().default(""),
+		// Behind a load balancer, request.ip is the proxy's address unless Fastify
+		// trusts X-Forwarded-For; without it every anonymous client shares one
+		// rate-limit bucket.
+		TRUST_PROXY: z.stringbool().default(false),
+		// Parent domain shared by the panel and the API in production (app.<domain>
+		// and api.<domain>). Empty keeps the session cookie host-only, which is
+		// what localhost needs.
+		COOKIE_DOMAIN: z.string().default(""),
 		NODE_ENV: z
 			.enum(["development", "test", "production"])
 			.default("development"),

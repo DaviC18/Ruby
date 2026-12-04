@@ -48,4 +48,19 @@ describe("rate limit", () => {
 		}
 		expect(last).toBe(429);
 	});
+
+	test("behind a trusted proxy, anonymous clients are told apart by X-Forwarded-For", async () => {
+		await app.close();
+		app = await testApp({ TRUST_PROXY: "true" });
+		const anon = (ip: string) =>
+			app.inject({
+				method: "GET",
+				url: "/v1/me",
+				remoteAddress: "10.0.0.1",
+				headers: { "x-forwarded-for": ip },
+			});
+		for (let i = 0; i < 100; i++) await anon("203.0.113.1");
+		expect((await anon("203.0.113.1")).statusCode).toBe(429);
+		expect((await anon("203.0.113.2")).statusCode).toBe(401);
+	});
 });

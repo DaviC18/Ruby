@@ -27,7 +27,7 @@ const TRUNCATED_TABLES = [
 	"verification",
 ];
 
-export function testEnv(): Env {
+export function testEnv(overrides: Record<string, string> = {}): Env {
 	return loadEnv({
 		DATABASE_URL: TEST_URL,
 		API_URL: "http://localhost:3333",
@@ -36,6 +36,7 @@ export function testEnv(): Env {
 		GOOGLE_CLIENT_ID: "test-google-client-id",
 		GOOGLE_CLIENT_SECRET: "test-google-client-secret",
 		NODE_ENV: "test",
+		...overrides,
 	});
 }
 
@@ -49,9 +50,11 @@ export async function testDb(): Promise<Db> {
 }
 
 /** Builds the app against a fresh test database; closing the app also closes the DB connection. */
-export async function testApp(): Promise<FastifyInstance> {
+export async function testApp(
+	envOverrides: Record<string, string> = {},
+): Promise<FastifyInstance> {
 	const db = await testDb();
-	const app = await buildApp({ db, env: testEnv() });
+	const app = await buildApp({ db, env: testEnv(envOverrides) });
 	app.addHook("onClose", async () => {
 		await db.$client.end();
 	});

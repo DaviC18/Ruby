@@ -33,6 +33,13 @@ export function createAuth(db: Db, env: Env) {
 		account: {
 			accountLinking: { enabled: true, trustedProviders: ["google"] },
 		},
+		// The panel reads the session cookie on its own domain (proxy.ts, serverApi),
+		// so in production it must be scoped to the domain both hosts share.
+		advanced: env.COOKIE_DOMAIN
+			? {
+					crossSubDomainCookies: { enabled: true, domain: env.COOKIE_DOMAIN },
+				}
+			: {},
 	});
 }
 
