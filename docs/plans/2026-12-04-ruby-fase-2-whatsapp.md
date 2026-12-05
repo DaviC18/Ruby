@@ -6,7 +6,7 @@
 
 **Architecture:** `POST /webhooks/whatsapp` valida a assinatura sobre o corpo cru, responde 200 e enfileira um job pg-boss por mensagem (`inbound.process`) e por status (`status.process`). O worker (`apps/api/src/worker.ts`, mesmo pacote, entrypoint separado) resolve o tenant pelo `phone_number_id`, grava contato, conversa e mensagem com dedupe por `wa_message_id`. A resposta manual cria a mensagem `pending` e enfileira `outbound.send`, que chama a Cloud API com o token do tenant (AES-256-GCM em repouso). Sem menu nem resposta automática nesta fase (Fase 3).
 
-**Tech Stack:** o da Fase 1 + `pg-boss` 12 (já usado no Mariana), Graph API da Meta via `fetch`, Facebook JS SDK no web (só para o Embedded Signup).
+**Tech Stack:** o da Fase 1 + `pg-boss` 12 (novo no projeto: o Mariana não usa pg-boss, então não há código para portar; seguir a documentação do pg-boss 12), Graph API da Meta via `fetch`, Facebook JS SDK no web (só para o Embedded Signup).
 
 **Spec:** `docs/specs/2026-11-16-ruby-design.md` (4 Restrições, 6.5 Conversas/Integrações, 8.3 Processos, 8.4 Fluxo de mensagem recebida, 8.5 Modelo de dados, 8.6 Segurança, 8.7 Reaproveitamento do Mariana-Core). Plano anterior: `docs/plans/2026-11-16-ruby-fase-1-fundacao-auth.md`.
 
@@ -35,6 +35,10 @@
 3. **Dono clica "Enviar" duas vezes ou a rede repete o POST** → um único envio ao cliente. Teste: Task 8 (mesma `idempotencyKey` → mesma mensagem, um job).
 4. **Envio que estoura o timeout ou cai a conexão depois de sair** → mensagem fica `unknown` ("Envio não confirmado" no painel) e não é reenviada pelo retry do pg-boss. Teste: Task 9.
 5. **Webhook de um `phone_number_id` desconectado ou de outro negócio, e conversa de outro tenant na URL** → mensagem descartada (nunca anexada a outro tenant); rota do painel responde 404. Testes: Task 7 e Task 8.
+6. **Ambiente sem `META_APP_SECRET` ou sem `WHATSAPP_WEBHOOK_VERIFY_TOKEN`** → webhook responde 503 e não enfileira nada (HMAC com chave vazia é forjável). Teste: Task 6.
+7. **Número desconectado de um negócio e conectado em outro** → a nova conexão funciona (unicidade só entre conexões `connected`). Teste: Task 5 (e schema na Task 2).
+8. **Worker cai entre reivindicar e enviar** → a mensagem não fica "Enviando" para sempre: o reaper passa para `unknown`. Teste: Task 9.
+9. **Status da Meta chega antes do `wa_message_id` ser gravado** → o job de status é repetido até achar a mensagem; o status não se perde. Teste: Task 7.
 
 ---
 
@@ -51,8 +55,8 @@ apps/api/src/
 │  ├─ helpers.ts                  + recordingQueue(), testApp({ queue })
 │  └─ network-guard.ts            guarda de egress (porta MARIANA/tests/support/test-network-egress-guard.ts)
 ├─ queue/
-│  ├─ jobs.ts                     JobName, JobData, Queue (interface)
-│  └─ boss.ts                     createBossQueue(): Queue + start/stop sobre pg-boss
+│  ├─ jobs.ts                     JobName, JobData, Queue (interface), isLastAttempt
+│  └─ boss.ts                     createBossQueue(url, { maintenance }): Queue + start/stop sobre pg-boss
 ├─ integrations/whatsapp/
 │  ├─ errors.ts                   WhatsAppSendError, classifyWhatsAppHttpError (porta)
 │  ├─ client.ts                   WhatsAppClient por tenant (porta, sem env global)
@@ -65,7 +69,7 @@ apps/api/src/
 │  ├─ webhook-payload.ts          Zod do payload da Meta (subconjunto usado)
 │  ├─ compliance.ts               evaluateOutbound, isOptOutRequest (porta)
 │  ├─ inbound.ts                  processInbound, processStatus (handlers)
-│  └─ outbound.ts                 processOutbound (handler)
+│  └─ outbound.ts                 processOutbound (handler), reapStuckSends (job outbound.reap)
 ├─ modules/conversations/
 │  ├─ repo.ts                     contatos, conversas, mensagens (sempre com tenantId)
 │  └─ routes.ts                   GET /v1/conversations, GET/POST /v1/conversations/:id/messages
@@ -96,7 +100,7 @@ apps/web/
   - `encryptSecret(plain: string, keyB64: string): string` → `"v1.<iv b64url>.<tag b64url>.<ciphertext b64url>"`; `decryptSecret(blob: string, keyB64: string): string` (lança em blob adulterado ou chave errada).
   - `safeEqual(given: string, expected: string): boolean`.
   - `redactSensitiveQuery(text: string): string` (mascara `*token`, `*secret`, `*key`, `*signature`, `*password`, `code`, `state`, `hub.verify_token`).
-  - Env novos: `META_APP_ID` (string, default `""`), `META_APP_SECRET` (default `""`), `META_GRAPH_API_VERSION` (default `"v24.0"`), `META_GRAPH_BASE_URL` (url, default `"https://graph.facebook.com"`), `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (default `""`), `WHATSAPP_SEND_TIMEOUT_MS` (coerce int, default `10000`), `WHATSAPP_MANUAL_CONNECT` (`z.stringbool()`, default `false`), `TOKEN_ENCRYPTION_KEY` (base64 que decodifica em 32 bytes; obrigatório sempre). Em `NODE_ENV=production`: `META_APP_ID`, `META_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN` obrigatórios e `WHATSAPP_MANUAL_CONNECT` proibido (mesmo padrão do `superRefine` do Google).
+  - Env novos: `META_APP_ID` (string, default `""`), `META_APP_SECRET` (default `""`), `META_GRAPH_API_VERSION` (default `"v24.0"`), `META_GRAPH_BASE_URL` (url, default `"https://graph.facebook.com"`), `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (default `""`), `WHATSAPP_SEND_TIMEOUT_MS` (coerce int, default `10000`), `WHATSAPP_MANUAL_CONNECT` (`z.stringbool()`, default `false`), `TOKEN_ENCRYPTION_KEY` (base64 que decodifica em 32 bytes; obrigatório sempre). Em `NODE_ENV=production`: `META_APP_ID`, `META_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN` obrigatórios e `WHATSAPP_MANUAL_CONNECT` proibido (mesmo padrão do `superRefine` do Google). Fora de produção os defaults vazios só servem para subir a API sem Meta; com `META_APP_SECRET` ou `WHATSAPP_WEBHOOK_VERIFY_TOKEN` vazio o webhook fica desligado (Task 6), nunca valida com chave vazia.
 
 - [ ] **Step 1: Testes que falham**
   - `crypto.test.ts`: `"round-trips a secret"`; `"uses a fresh IV each time"` (dois `encryptSecret` do mesmo texto diferem); `"rejects a tampered ciphertext"` (trocar 1 char do último segmento → `decryptSecret` lança); `"rejects the wrong key"`.
@@ -119,16 +123,16 @@ apps/web/
 
 **Interfaces:**
 - Produces (tabelas; colunas em snake_case no banco):
-  - `whatsappConnection`: `id`, `tenantId` (**unique**), `wabaId` text, `phoneNumberId` text (**unique**), `displayPhoneNumber` text, `verifiedName` text null, `accessTokenEnc` text null, `registrationPinEnc` text null, `coexistence` boolean default false, `status` text `connected|disconnected` (CHECK), `connectedAt`, `updatedAt` timestamptz.
+  - `whatsappConnection`: `id`, `tenantId` (**unique**), `wabaId` text, `phoneNumberId` text (**índice único parcial** `WHERE status = 'connected'`: linha desconectada não prende o número), `displayPhoneNumber` text, `verifiedName` text null, `accessTokenEnc` text null, `registrationPinEnc` text null, `coexistence` boolean default false, `status` text `connected|disconnected` (CHECK), `connectedAt`, `updatedAt` timestamptz.
   - `contact`: `id`, `tenantId`, `waId` text (dígitos, como a Meta envia), `phone` text (E.164 = `"+" + waId`), `profileName` text null (nome do perfil no WhatsApp, atualizado a cada mensagem), `name` text null (definido pelo dono ou pelo bot, Fase 4), `tags` text[] default `{}`, `optOutAt` timestamptz null, `createdAt`. Unique `(tenant_id, wa_id)`.
   - `conversation`: `id`, `tenantId`, `contactId` (cascade), `state` text default `'idle'`, `context` jsonb default `{}`, `botPausedUntil` timestamptz null, `lastInboundAt` timestamptz null, `lastMessageAt` timestamptz not null default now. Unique `(tenant_id, contact_id)` (uma conversa por contato nesta fase; a Fase 3 pode trocar). Índice `(tenant_id, last_message_at desc)`.
-  - `message`: `id`, `tenantId`, `conversationId` (cascade), `direction` `inbound|outbound` (CHECK), `type` text (`text`, `interactive`, `image`, …), `body` text null, `payload` jsonb default `{}`, `waMessageId` text null **unique**, `status` `received|pending|sending|sent|delivered|read|failed|unknown` (CHECK), `error` text null, `idempotencyKey` uuid null, `sentByUserId` text null → `user.id` set null, `createdAt` (para inbound: horário da Meta). Unique `(tenant_id, idempotency_key)`. Índice `(conversation_id, created_at)`.
+  - `message`: `id`, `tenantId`, `conversationId` (cascade), `direction` `inbound|outbound` (CHECK), `type` text (`text`, `interactive`, `image`, …), `body` text null, `payload` jsonb default `{}`, `waMessageId` text null **unique**, `status` `received|pending|sending|sent|delivered|read|failed|unknown` (CHECK), `error` text null, `claimedAt` timestamptz null (setada no claim `pending → sending` da Task 9; usada pelo reaper), `idempotencyKey` uuid null, `sentByUserId` text null → `user.id` set null, `createdAt` (para inbound: horário da Meta). Unique `(tenant_id, idempotency_key)`. Índice `(conversation_id, created_at)`.
   - Relações em `relations.ts`: tenant → many dos quatro; contact ↔ conversation; conversation → many message.
 - Produces (`@ruby/shared`): `MESSAGE_MAX_LENGTH = 4096`; `replyInput = z.object({ body: z.string().trim().min(1).max(4096), idempotencyKey: z.uuid() })`; `connectWhatsAppInput = z.object({ code: z.string().min(1), wabaId: z.string().regex(/^\d+$/), phoneNumberId: z.string().regex(/^\d+$/), coexistence: z.boolean() })`; `manualConnectInput = z.object({ wabaId, phoneNumberId, displayPhoneNumber: z.string().min(1), accessToken: z.string().min(1) })`; DTOs `whatsappConnectionDto` (`{ status: "connected", displayPhoneNumber, verifiedName: string|null, coexistence } | { status: "disconnected" }`), `contactDto` (`id, phone, displayName` = `name ?? profileName ?? phone`, `optedOut: boolean`), `messageDto` (`id, direction, type, body: string|null, status, createdAt: string ISO`), `conversationSummaryDto` (`id, contact, lastMessage: messageDto|null, lastInboundAt: string|null, windowOpen: boolean`).
 
-- [ ] **Step 1: Testes que falham** em `schema.test.ts`: `"one WhatsApp connection per tenant and per phone_number_id"` (23505 nos dois casos); `"contact is unique per tenant and wa_id, not across tenants"`; `"wa_message_id is globally unique"`; `"idempotency_key is unique per tenant"`; `"rejects unknown message direction and status"` (23514); `"deleting the tenant removes connection, contacts, conversations and messages"`. Em `whatsapp.test.ts` (shared): `replyInput` rejeita corpo só com espaços e com 4097 chars; `connectWhatsAppInput` rejeita `phoneNumberId` com letras.
+- [ ] **Step 1: Testes que falham** em `schema.test.ts`: `"one WhatsApp connection per tenant and per connected phone_number_id"` (23505 nos dois casos); `"a disconnected row does not hold the phone_number_id"` (tenant A `disconnected` com o número + tenant B `connected` com o mesmo → insere); `"contact is unique per tenant and wa_id, not across tenants"`; `"wa_message_id is globally unique"`; `"idempotency_key is unique per tenant"`; `"rejects unknown message direction and status"` (23514); `"deleting the tenant removes connection, contacts, conversations and messages"`. Em `whatsapp.test.ts` (shared): `replyInput` rejeita corpo só com espaços e com 4097 chars; `connectWhatsAppInput` rejeita `phoneNumberId` com letras.
 - [ ] **Step 2:** `npm test -w @ruby/db -w @ruby/shared` → falham.
-- [ ] **Step 3:** Escrever schema, relações e Zod; `npm run db:generate` (conferir o SQL gerado: CHECKs, uniques, FKs com cascade). Adicionar as quatro tabelas em `TRUNCATED_TABLES`.
+- [ ] **Step 3:** Escrever schema, relações e Zod; `npm run db:generate` (conferir o SQL gerado: CHECKs, uniques, o índice único parcial de `phone_number_id` com `WHERE status = 'connected'`, FKs com cascade). Adicionar as quatro tabelas em `TRUNCATED_TABLES`.
 - [ ] **Step 4:** Testes de db, shared e api → PASS; `npm ls drizzle-orm drizzle-kit` só rc.5.
 - [ ] **Step 5: Entregar sem commit** — `feat(db): whatsapp connection, contacts, conversations and messages`.
 
@@ -173,20 +177,24 @@ apps/web/
     export type InboundJob = { phoneNumberId: string; message: WebhookMessage; profileName: string | null };
     export type StatusJob = { phoneNumberId: string; status: WebhookStatus };
     export type OutboundJob = { tenantId: string; messageId: string };
-    export type JobData = { "inbound.process": InboundJob; "status.process": StatusJob; "outbound.send": OutboundJob };
+    export type JobData = { "inbound.process": InboundJob; "status.process": StatusJob; "outbound.send": OutboundJob; "outbound.reap": Record<string, never> };
     export type JobName = keyof JobData;
     export interface Queue { send<N extends JobName>(name: N, data: JobData[N], opts?: { singletonKey?: string }): Promise<void> }
+    export function isLastAttempt(job: { retryCount: number; retryLimit: number }): boolean;
     ```
+    `outbound.reap` é o job agendado (cron) do reaper da Task 9; ninguém o envia por `send`. `isLastAttempt` → `retryCount >= retryLimit`; usado pelos handlers das Tasks 7 e 9.
     `WebhookMessage` e `WebhookStatus` são `z.infer` dos schemas de `modules/whatsapp/webhook-payload.ts`, criado nesta task só com os schemas (mensagem `{ id, from, timestamp, type, text?: { body }, interactive?: { type, button_reply?: { id, title }, list_reply?: { id, title } } }`; status `{ id, status, timestamp, recipient_id, errors?: [{ code, title }] }`); a Task 6 acrescenta o envelope do payload e os testes.
-  - `boss.ts`: `createBossQueue(databaseUrl: string): Promise<Queue & { boss: PgBoss; stop(): Promise<void> }>` — inicia o pg-boss (schema `pgboss`), cria as três filas com `retryLimit: 5`, `retryBackoff: true`, `retryDelay: 2`. `singletonKey` repassado ao `send`.
-  - `worker.ts`: `startWorker({ db, env, queue }): Promise<void>`, nesta task sem handlers; as Tasks 7 e 9 registram os seus. Executado direto (`start:worker`), cria a fila e chama `startWorker`.
+  - `boss.ts`: `createBossQueue(databaseUrl: string, opts?: { maintenance?: boolean }): Promise<Queue & { boss: PgBoss; stop(): Promise<void> }>` — inicia o pg-boss (schema `pgboss`), cria as filas com `retryLimit: 5`, `retryBackoff: true`, `retryDelay: 2` e **`policy` explícita**. No pg-boss 10+ a deduplicação por `singletonKey` depende da policy: segundo a doc do pg-boss 12 (12.41, `docs/api/queues.md`), `standard` não tem índice por `singletonKey` (não deduplica); `exclusive` permite um job por chave somando `created`, `retry` e `active`, e um `send` com chave ocupada devolve `null`. **Escolha: `exclusive`** em `inbound.process`, `status.process` e `outbound.send` (`short` deixaria um segundo job entrar enquanto o primeiro está ativo ou em `retry`); `outbound.reap` também com `exclusive` (uma rodada do reaper por vez). Conferir na doc da versão instalada antes de implementar; se divergir, seguir a doc e registrar aqui. `singletonKey` repassado ao `send`.
+    - Dedupe por `singletonKey` é **só otimização**: a garantia de "uma vez só" fica no banco (`wa_message_id` único no inbound, claim `pending → sending` no outbound).
+    - `maintenance` (default `true`): com `false` (processo só HTTP, `server.ts`), o pg-boss sobe com `supervise: false` e `schedule: false`; manutenção e cron só em `worker.ts`/`standalone.ts`.
+  - `worker.ts`: `startWorker({ db, env, queue }): Promise<void>`, nesta task sem handlers; as Tasks 7 e 9 registram os seus. Todo handler usa `boss.work(name, { includeMetadata: true }, handler)` — sem `includeMetadata` o job não traz `retryLimit`, e as Tasks 7 e 9 precisam de `isLastAttempt(job)`. Executado direto (`start:worker`), cria a fila e chama `startWorker`.
   - `buildApp({ db, env, queue })`; `app.decorate("queue", queue)`.
   - `test/helpers.ts`: `recordingQueue(): Queue & { sent: Array<{ name: JobName; data: unknown; singletonKey?: string }> }`; `testApp(envOverrides = {}, { queue } = {})` usa `recordingQueue()` por padrão e expõe `app.queue`.
   - Scripts de `@ruby/api`: `"dev": "tsx watch --env-file-if-exists=../../.env src/standalone.ts"`, `"start": "tsx --env-file-if-exists=../../.env src/server.ts"`, `"start:worker": "tsx --env-file-if-exists=../../.env src/worker.ts"`, `"start:standalone": "tsx --env-file-if-exists=../../.env src/standalone.ts"`.
 
-- [ ] **Step 1: Teste que falha** `boss.test.ts` (banco `ruby_test`): `"delivers a sent job to its worker once"` — `createBossQueue`, `boss.work("inbound.process", handler)`, `send` duas vezes com o mesmo `singletonKey` → handler chamado uma vez (aguardar com poll de até 5 s); `stop()` no fim.
+- [ ] **Step 1: Teste que falha** `boss.test.ts` (banco `ruby_test`): `"delivers a sent job to its worker once"` — `createBossQueue`, `boss.work("inbound.process", handler)`, `send` duas vezes com o mesmo `singletonKey` → handler chamado uma vez (aguardar com poll de até 5 s); `"handlers receive retry metadata"` — job que lança na 1ª vez chega na 2ª com `retryCount === 1` (e `retryLimit` presente); `stop()` no fim.
 - [ ] **Step 2:** Rodar → falha.
-- [ ] **Step 3:** Implementar seguindo a documentação do pg-boss 12 (handlers recebem um array de jobs). `server.ts` e `standalone.ts` criam a fila real; `standalone.ts` também chama `startWorker`. Encerrar a fila no `SIGTERM`.
+- [ ] **Step 3:** Implementar seguindo a documentação do pg-boss 12 (handlers recebem um array de jobs). `server.ts` cria a fila real com `{ maintenance: false }`; `standalone.ts` cria com manutenção e também chama `startWorker`. Encerrar a fila no `SIGTERM`. A partir daqui `npm run dev` sobe o worker junto (precisa de Postgres e cria o schema `pgboss` no primeiro start); a Task 12 documenta no README.
 - [ ] **Step 4:** PASS; `npm run start:standalone -w @ruby/api` sobe e `/health` responde (parar o processo em seguida).
 - [ ] **Step 5: Entregar sem commit** — `feat(api): pg-boss queue and worker entrypoint`.
 
@@ -206,13 +214,14 @@ apps/web/
   - `POST /v1/whatsapp/connection` (`connectWhatsAppInput`) → `exchangeCode` → `subscribeApp` → se `coexistence === false`, `registerPhone` com PIN aleatório de 6 dígitos (guardado em `registrationPinEnc`) → `getPhoneNumber` → upsert `connected` → 200 com o DTO. `GraphError` → 502 `{ error: "whatsapp_connect_failed" }`.
   - `POST /v1/whatsapp/connection/manual` (`manualConnectInput`) — só existe se `WHATSAPP_MANUAL_CONNECT` for true (número de teste da Meta em dev e E2E); grava sem chamar a Graph.
   - `DELETE /v1/whatsapp/connection` → 204.
-  - `phoneNumberId` já conectado em outro tenant → 409 `{ error: "phone_in_use" }` (em qualquer das duas rotas de conexão).
+  - `phoneNumberId` **conectado** (`status = 'connected'`) em outro tenant → 409 `{ error: "phone_in_use" }` (em qualquer das duas rotas de conexão); linha `disconnected` de outro tenant não bloqueia. Checagem antes de `exchangeCode`; corrida simultânea cai no índice único parcial (23505 → 409 `phone_in_use`).
 
 - [ ] **Step 1: Testes que falham** (`fetch` mockado por URL):
   - `"connects through embedded signup and stores the token encrypted"`: POST → 200 `{ status: "connected", displayPhoneNumber: "+55 11 99999-0000", coexistence: false }`; linha no banco com `accessTokenEnc` diferente do token e `decryptSecret` devolvendo o token; chamadas a `oauth/access_token`, `subscribed_apps`, `register` e ao número, nessa ordem.
   - `"coexistence skips phone registration"`: sem chamada a `/register`.
   - `"graph failure returns 502 and stores nothing"`.
   - `"a phone number connected to another business is refused"` → 409 `phone_in_use`.
+  - Review Focus #7 — `"a number disconnected by one business can be connected by another"` (A conecta e desconecta; B conecta o mesmo `phoneNumberId` → 200).
   - `"disconnect drops the token"` → depois, GET dá `{ status: "disconnected" }` e `accessTokenEnc` é null.
   - `"manual connect is not registered unless enabled"` → 404 com `WHATSAPP_MANUAL_CONNECT` false.
   - Isolamento: GET/DELETE com `x-tenant-id` de outro negócio → 404; sem sessão → 401.
@@ -234,6 +243,7 @@ apps/web/
 - Produces:
   - `verifyWebhookSignature({ rawBody: Buffer, secret, signatureHeader }): boolean` — porta literal de `MARIANA/utils/verify-webhook-signature.ts`.
   - `webhookPayload` (Zod, `.passthrough()` nos objetos): `{ object: string, entry: [{ id, changes: [{ field, value: { metadata: { phone_number_id }, contacts?: [{ wa_id, profile?: { name } }], messages?: WebhookMessage[], statuses?: WebhookStatus[] } }] }] }`.
+  - Webhook desligado: se `META_APP_SECRET` ou `WHATSAPP_WEBHOOK_VERIFY_TOKEN` estiver vazio, GET e POST `/webhooks/whatsapp` respondem 503 `{ error: "whatsapp_webhook_disabled" }` sem validar nem enfileirar (HMAC com chave vazia é forjável; `safeEqual("", "")` aceitaria qualquer token).
   - `GET /webhooks/whatsapp`: `hub.mode === "subscribe"` e `safeEqual(hub.verify_token, env)` → 200 texto `hub.challenge`; senão 403.
   - `POST /webhooks/whatsapp`: plugin encapsulado com `addContentTypeParser("application/json", { parseAs: "buffer" })` guardando `request.rawBody`; assinatura inválida/ausente → 401; payload fora do schema → 200 `{ ignored: true }` (não fazer a Meta repetir lixo); para cada `change` com `field === "messages"`: cada mensagem → `queue.send("inbound.process", { phoneNumberId, message, profileName }, { singletonKey: message.id })` (o `profileName` é o do `contacts[]` com o mesmo `wa_id`); cada status → `queue.send("status.process", …, { singletonKey: \`${status.id}:${status.status}\` })`; responde 200 `{ received: true }`. Outros `field` (ex.: `smb_message_echoes`, Fase 3) são ignorados.
   - A rota fica fora do rate limit por IP (`config: { rateLimit: false }`): a Meta manda rajadas do mesmo IP e a assinatura já autentica.
@@ -246,6 +256,7 @@ apps/web/
   - `"rejects a missing or invalid signature and enqueues nothing"` (401).
   - Review Focus #2 — `"checks the signature over the raw bytes"`: corpo com `"Olá 👋 é"` assinado como enviado → 200; o mesmo JSON re-serializado com espaços diferentes e a assinatura original → 401.
   - `"is not rate limited per IP"`: 150 POSTs assinados do mesmo `remoteAddress` → todos 200.
+  - Review Focus #6 — `"is disabled without app secret or verify token"`: com cada um vazio, GET e POST → 503 e `app.queue.sent` vazio, inclusive com corpo assinado com chave vazia.
 - [ ] **Step 2:** Rodar → falham.
 - [ ] **Step 3:** Implementar.
 - [ ] **Step 4:** PASS.
@@ -265,19 +276,20 @@ apps/web/
   - `compliance.ts`: `isOptOutRequest(text: string): boolean` (porta literal do padrão de `MARIANA/services/conversations/whatsapp-compliance.ts`); `WINDOW_MS = 24 * 60 * 60 * 1000`; `evaluateOutbound({ at, lastInboundAt, optOutAt }): { allowed: true } | { allowed: false; reason: "window_closed" | "opted_out" }` (só mensagem livre; templates na Fase 5).
   - `processInbound(db: Db, job: InboundJob): Promise<"stored" | "duplicate" | "unknown_number">`, em uma transação:
     1. tenant por `findConnectedByPhoneNumberId`; ausente → `"unknown_number"` (log `warn` sem dados do cliente; não lança, para não repetir).
-    2. upsert `contact` por `(tenantId, waId = message.from)`, `phone = "+" + from`, atualiza `profileName` se veio.
-    3. upsert `conversation` por `(tenantId, contactId)`.
+    2. upsert `contact` por `(tenantId, waId = message.from)` com `INSERT … ON CONFLICT DO UPDATE` (nunca select-then-insert), `phone = "+" + from`, atualiza `profileName` se veio.
+    3. upsert `conversation` por `(tenantId, contactId)`, também com `INSERT … ON CONFLICT DO UPDATE`.
     4. insert `message` (`direction inbound`, `status received`, `createdAt = new Date(Number(timestamp) * 1000)`, `body` = `text.body` ou o `title` de `button_reply`/`list_reply`, senão null; `payload` = mensagem crua) com `ON CONFLICT (wa_message_id) DO NOTHING`; nada inserido → `"duplicate"` e não mexe na conversa.
     5. `lastInboundAt = max(atual, createdAt)`, `lastMessageAt = max(atual, createdAt)`.
-    6. Opt-out: corpo que casa `isOptOutRequest` → `optOutAt = createdAt`; qualquer outra mensagem do cliente → `optOutAt = null` (ele voltou a falar).
-  - `processStatus(db: Db, job: StatusJob): Promise<void>` — atualiza `message` por `wa_message_id` (e tenant da conexão) só se avançar: ordem `sent < delivered < read`; `failed` vale sobre `pending|sending|sent|unknown`, guardando `errors[0].title` em `error`; nunca regride.
+    6. Opt-out, só se a mensagem for a mais recente (`createdAt >= lastInboundAt` anterior; mensagem antiga atrasada não mexe no opt-out): corpo que casa `isOptOutRequest` → `optOutAt = createdAt`; qualquer outra mensagem do cliente → `optOutAt = null` (ele voltou a falar).
+  - `processStatus(db: Db, job: StatusJob, opts: { lastAttempt: boolean }): Promise<void>` — o handler no `worker.ts` passa `lastAttempt: isLastAttempt(job)` (Task 4). Atualiza `message` por `wa_message_id` (e tenant da conexão) só se avançar: ordem `sent < delivered < read`; `failed` vale sobre `pending|sending|sent` (mensagem `unknown` nunca tem `wa_message_id`, o webhook não a encontra), guardando `errors[0].title` em `error`; nunca regride.
+    - Mensagem não encontrada pelo `wa_message_id` no tenant da conexão → **lança** (o pg-boss repete com backoff), cobrindo o status que chega antes do UPDATE do worker de envio; com `lastAttempt: true` termina sem erro (status de mensagem que o Ruby não conhece, ex.: enviada pelo app na coexistência).
 
 - [ ] **Step 1: Testes que falham**:
   - `compliance.test.ts`: `"pare"`, `"Não quero mais receber"`, `"STOP"` → true; `"para que horas abre?"`, `"quero cancelar meu horário"` → false; `evaluateOutbound` aberto com 23h59, fechado com 24h01, opt-out vence a janela.
-  - `inbound.test.ts`: `"stores contact, conversation and message"` (DTO-relevantes conferidos no banco); Review Focus #1 — `"the same wamid twice is stored once"` (segunda chamada → `"duplicate"`, 1 linha); Review Focus #5 — `"drops messages for a disconnected or unknown phone_number_id"` (conexão `disconnected` → `"unknown_number"`, nenhuma linha em nenhum tenant); `"routes by phone_number_id to the right tenant"` (dois tenants conectados, cada mensagem cai no seu); `"button and list replies keep their title as body"`; `"unsupported types are stored with a null body"`; `"an older message arriving late does not move lastInboundAt back"`; `"opt-out is set by 'pare' and cleared by a later message"`.
-  - `processStatus`: `"status only moves forward"` (read depois delivered → fica read); `"failed keeps the error title"`; `"status for another tenant's wamid is ignored"`.
+  - `inbound.test.ts`: `"stores contact, conversation and message"` (DTO-relevantes conferidos no banco); Review Focus #1 — `"the same wamid twice is stored once"` (segunda chamada → `"duplicate"`, 1 linha); Review Focus #5 — `"drops messages for a disconnected or unknown phone_number_id"` (conexão `disconnected` → `"unknown_number"`, nenhuma linha em nenhum tenant); `"routes by phone_number_id to the right tenant"` (dois tenants conectados, cada mensagem cai no seu); `"button and list replies keep their title as body"`; `"unsupported types are stored with a null body"`; `"an older message arriving late does not move lastInboundAt back"`; `"opt-out is set by 'pare' and cleared by a later message"`; `"a late older message does not undo an opt-out"` (grava "pare" com timestamp T, depois "oi" com T-60s → `optOutAt` continua setado); `"two jobs for the same new contact in parallel create one contact and one conversation"` (`Promise.all`).
+  - `processStatus`: `"status only moves forward"` (read depois delivered → fica read); `"failed keeps the error title"`; `"status for another tenant's wamid is ignored"` (com `lastAttempt: false` lança; nada é alterado no outro tenant); Review Focus #9 — `"a status for a message not yet stored throws so the job retries"` e `"on the last attempt an unknown wamid is ignored"` (`lastAttempt: true` → resolve sem erro, nada alterado).
 - [ ] **Step 2:** Rodar → falham.
-- [ ] **Step 3:** Implementar e registrar os dois handlers no `worker.ts` (job que lança é repetido pelo pg-boss; `"duplicate"` e `"unknown_number"` terminam com sucesso).
+- [ ] **Step 3:** Implementar e registrar os dois handlers no `worker.ts` (com `includeMetadata: true`; job que lança é repetido pelo pg-boss; `"duplicate"` e `"unknown_number"` terminam com sucesso).
 - [ ] **Step 4:** PASS.
 - [ ] **Step 5: Entregar sem commit** — `feat(api): process inbound whatsapp messages and delivery statuses`.
 
@@ -294,9 +306,10 @@ apps/web/
 - Produces:
   - `GET /v1/conversations?before=<ISO>` → `conversationSummaryDto[]`, 50 por página, ordem `lastMessageAt desc`; `windowOpen` calculado com `evaluateOutbound` no momento da resposta.
   - `GET /v1/conversations/:id/messages?before=<ISO>` → `{ conversation: conversationSummaryDto, messages: messageDto[] }` (últimas 100, em ordem crescente).
-  - `POST /v1/conversations/:id/messages` (`replyInput`):
+  - `POST /v1/conversations/:id/messages` (`replyInput`), nesta ordem:
     - conversa de outro tenant ou id malformado → 404;
-    - WhatsApp não conectado → 409 `{ error: "whatsapp_disconnected" }`; fora da janela → 409 `{ error: "window_closed" }`; opt-out → 409 `{ error: "opted_out" }`;
+    - **primeiro** procura mensagem existente com a mesma `(tenant_id, idempotency_key)`: se existe e é da mesma conversa → 202 com ela, sem enfileirar (mesmo que a janela tenha fechado depois); se é de outra conversa → 422 `{ error: "idempotency_key_reused" }`;
+    - só então as checagens 409: WhatsApp não conectado → 409 `{ error: "whatsapp_disconnected" }`; fora da janela → 409 `{ error: "window_closed" }`; opt-out → 409 `{ error: "opted_out" }`;
     - insere `message` (`outbound`, `type text`, `status pending`, `sentByUserId`, `idempotencyKey`) com `ON CONFLICT (tenant_id, idempotency_key) DO NOTHING`; se já existia, devolve a existente sem enfileirar;
     - nova → `queue.send("outbound.send", { tenantId, messageId }, { singletonKey: messageId })`, atualiza `lastMessageAt`;
     - 202 com `messageDto`.
@@ -306,6 +319,7 @@ apps/web/
   - `"returns the thread in chronological order"`.
   - `"queues a reply inside the 24h window"` → 202, mensagem `pending`, um job `outbound.send` com `singletonKey` = id.
   - Review Focus #3 — `"the same idempotencyKey twice sends once"` → as duas respostas têm o mesmo `id`; `app.queue.sent` com 1 item; 1 linha.
+  - `"a retried request after the window closed returns the accepted message"` (aceita dentro da janela; janela fecha; mesmo POST → 202 com a mesma mensagem, nada novo enfileirado); `"an idempotencyKey reused on another conversation is 422"`.
   - `"refuses a reply after the window closed"` (último inbound há 24h01 → 409 `window_closed`, nada gravado); `"refuses when the contact opted out"`; `"refuses when WhatsApp is disconnected"`.
   - Review Focus #5 — `"another tenant's conversation is 404"` para os três endpoints; sem sessão → 401.
 - [ ] **Step 2:** Rodar → falham.
@@ -324,21 +338,24 @@ apps/web/
 **Interfaces:**
 - Consumes: `WhatsAppClient`, `WhatsAppSendError`, `decryptSecret`, `findConnection`.
 - Produces: `processOutbound(deps: { db: Db; env: Env; clientFor?: (c: { accessToken: string; phoneNumberId: string }) => Pick<WhatsAppClient, "sendText"> }, job: OutboundJob): Promise<"sent" | "skipped" | "failed" | "unknown">`:
-  1. reivindica: `UPDATE message SET status='sending' WHERE id=$1 AND tenant_id=$2 AND status='pending' RETURNING *`; nada → `"skipped"` (já enviada, incerta ou falha).
+  1. reivindica: `UPDATE message SET status='sending', claimed_at=now() WHERE id=$1 AND tenant_id=$2 AND status='pending' RETURNING *`; nada → `"skipped"` (já enviada, incerta ou falha).
   2. conexão ausente/desconectada → `failed` com `error = "whatsapp_disconnected"`.
   3. `sendText(contact.waId, body)`:
      - ok → `status sent`, `waMessageId`;
      - `retryable` → volta para `pending` e **relança** (o pg-boss repete com backoff; na última tentativa, o handler marca `failed`);
      - `permanent` → `failed` com `error` = `"HTTP <status>"` (sem corpo da Meta);
      - `uncertain` → `unknown`, não relança.
+- Produces (reaper, no mesmo `outbound.ts`): `reapStuckSends(db: Db, now: Date): Promise<number>` → `UPDATE message SET status='unknown', error='send_interrupted' WHERE status='sending' AND claimed_at < now - 2 min`, devolve quantas mudou. Registrado no `worker.ts` como o job `outbound.reap` (Task 4) com `boss.schedule("outbound.reap", "* * * * *")` (cada minuto). Cobre o worker que cai entre reivindicar e enviar: a mensagem vira "Envio não confirmado" e nunca é reenviada.
+- Copy de `"sending"` ("Enviando") e `"unknown"` ("Envio não confirmado") no painel já está na Task 11; manter.
 - [ ] **Step 1: Testes que falham** (`clientFor` falso):
   - `"sends a pending message and stores the wamid"`.
   - `"a second run of the same job does not send again"` (segunda chamada → `"skipped"`, `sendText` chamado 1 vez).
   - Review Focus #4 — `"an uncertain send becomes unknown and is never retried"` (`kind uncertain` → `unknown`; nova chamada → `"skipped"`).
   - `"retryable errors put the message back to pending and throw"`.
   - `"permanent errors mark failed"`; `"a disconnected WhatsApp marks failed"`.
+  - Review Focus #8 — `"a send stuck in sending for over 2 minutes becomes unknown"` (`claimedAt` de 3 min atrás → `reapStuckSends` devolve 1, `status unknown`, `error send_interrupted`; `processOutbound` depois → `"skipped"`, `sendText` não chamado); `"a recent sending is left alone"` (`claimedAt` de 30 s atrás → continua `sending`).
 - [ ] **Step 2:** Rodar → falham.
-- [ ] **Step 3:** Implementar e registrar o handler (o handler do pg-boss sabe se é a última tentativa por `job.retryCount`/`retryLimit`; nela, um `retryable` vira `failed`).
+- [ ] **Step 3:** Implementar e registrar o handler (com `includeMetadata: true`; na última tentativa, `isLastAttempt(job)` da Task 4, um `retryable` vira `failed`) e o agendamento de `outbound.reap`.
 - [ ] **Step 4:** PASS.
 - [ ] **Step 5: Entregar sem commit** — `feat(api): outbound whatsapp sender with idempotent claim`.
 
@@ -355,7 +372,12 @@ apps/web/
 - Produces:
   - Env do web: `NEXT_PUBLIC_META_APP_ID`, `NEXT_PUBLIC_META_ES_CONFIG_ID` (configuração do Embedded Signup criada pelo Davi no app da Meta), `NEXT_PUBLIC_META_GRAPH_API_VERSION` (default `v24.0`).
   - Server actions: `connectWhatsApp(input: ConnectWhatsAppInput): Promise<ActionResult<WhatsAppConnectionDto>>`, `disconnectWhatsApp(): Promise<ActionResult<null>>` (mesmo padrão `run()` de `configuracoes/actions.ts`).
-  - `ConnectButton` (client): carrega `https://connect.facebook.net/pt_BR/sdk.js` só ao montar; `FB.login(cb, { config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" } })` quando o dono escolhe "Usar o número do meu app WhatsApp Business" (coexistência; é o padrão) e sem `featureType` quando escolhe "Número novo". Ouve `message` de origem `*.facebook.com` com `type === "WA_EMBEDDED_SIGNUP"`: `FINISH`/`FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING` dão `waba_id` e `phone_number_id`; `CANCEL` volta ao estado inicial sem erro. Com `code` + ids → `connectWhatsApp`. Sem `NEXT_PUBLIC_META_APP_ID` → botão desabilitado com "Conexão com a Meta não configurada neste ambiente."
+  - `ConnectButton` (client): carrega `https://connect.facebook.net/pt_BR/sdk.js` só ao montar; `FB.login(cb, { config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" } })` quando o dono escolhe "Usar o número do meu app WhatsApp Business" (coexistência; é o padrão) e sem `featureType` quando escolhe "Número novo". Ouve `message` de origem `*.facebook.com` com `type === "WA_EMBEDDED_SIGNUP"`: `FINISH`/`FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING` dão `waba_id` e `phone_number_id`; `CANCEL` volta ao estado inicial sem erro. Com `code` + ids → `connectWhatsApp`. Notas:
+    - O `code` do callback do `FB.login` e o evento `message` (`WA_EMBEDDED_SIGNUP`) chegam em ordem não garantida: guardar os dois e chamar `connectWhatsApp` só quando ambos chegarem.
+    - O callback do `FB.login` não pode ser `async` (exigência do SDK).
+    - O `code` vale ~30 s: trocar imediatamente.
+    - `event: "ERROR"` → erro genérico; `FINISH_ONLY_WABA` (sem número) → "Escolha ou adicione um número de WhatsApp para concluir."
+    Sem `NEXT_PUBLIC_META_APP_ID` → botão desabilitado com "Conexão com a Meta não configurada neste ambiente."
   - Copy: título "Integrações"; card "WhatsApp" com estados "Não conectado" / "Conectado · {displayPhoneNumber}" (+ "Coexistência com o app WhatsApp Business" quando for o caso); botões "Conectar WhatsApp" e "Desconectar" (com confirmação "Desconectar o WhatsApp? O Ruby para de receber e enviar mensagens até você conectar de novo."); erros: 409 `phone_in_use` → "Este número já está conectado a outro negócio no Ruby."; demais → "Não foi possível conectar o WhatsApp. Tente de novo."
   - `fake-graph.mjs`: servidor `node:http` na porta 3999 que responde `POST /v24.0/:id/messages` com `{ messaging_product: "whatsapp", contacts: [...], messages: [{ id: "wamid.fake-<n>" }] }` e 404 no resto. Playwright: novo `webServer` com ele; a API do E2E passa a usar `start:standalone` com `META_GRAPH_BASE_URL=http://localhost:3999`, `WHATSAPP_MANUAL_CONNECT=true`, `META_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN` fixos e `TOKEN_ENCRYPTION_KEY` de teste.
 
@@ -397,7 +419,7 @@ apps/web/
 ### Task 12: CI, documentação e verificação final da fase
 
 **Files:**
-- Modify: `.github/workflows/ci.yml` (envs novos), `README.md` (worker, `start:standalone`, envs da Meta, como apontar o webhook de dev com um túnel), `docs/plans/2026-11-16-ruby-roadmap.md` (status da Fase 2), este plano (status)
+- Modify: `.github/workflows/ci.yml` (envs novos), `README.md` (worker, `start:standalone`, envs da Meta, como apontar o webhook de dev com um túnel; que `npm run dev` sobe HTTP + worker (pg-boss); que sem `META_APP_SECRET`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN` o webhook responde 503), `docs/plans/2026-11-16-ruby-roadmap.md` (status da Fase 2), este plano (status)
 
 - [ ] **Step 1:** Rodar a sequência do CI localmente (`superpowers:verification-before-completion`): Biome, typecheck, `npm test --workspaces --if-present`, Playwright → tudo verde.
 - [ ] **Step 2:** `superpowers:requesting-code-review` da fase inteira; corrigir Críticos e Importantes.
@@ -408,7 +430,7 @@ apps/web/
 ## Fora desta fase (registrado para não virar escopo)
 
 - Menu guiado, máquina de estados, pausa do bot e echoes da coexistência (`smb_message_echoes`): Fase 3.
-- Sincronização de contatos e histórico do app (`smb_app_state_sync`): avaliar na Fase 3, junto dos echoes.
+- Sincronização de contatos e histórico do app (`smb_app_state_sync`): avaliar na Fase 3, junto dos echoes. A Meta só aceita pedir essa sincronização até 24h depois do onboarding: sem impacto enquanto só houver número de teste, mas precisa estar pronta (Fase 3) antes do primeiro cliente real conectar com coexistência.
 - Contagem de atendimentos e limite do plano (8.4 passo 2): Fase 7.
 - Templates e mensagens fora da janela: Fase 5.
 - Mídia (baixar e exibir imagem/áudio): depois da v1, salvo pedido do Davi.
