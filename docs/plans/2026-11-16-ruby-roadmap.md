@@ -10,7 +10,7 @@
 | # | Plano | Entrega testável | Depende de | Status |
 |---|---|---|---|---|
 | 1 | `fase-1-fundacao-auth` | Monorepo, Postgres, API Fastify, Better Auth, tenants isolados, painel com login, onboarding, horários e serviços | — | **Concluída** (Tasks 1–11 ok; aguardando commit e revisão do Davi) |
-| 2 | `fase-2-whatsapp` | Embedded Signup (coexistência), webhook assinado, fila pg-boss (`inbound.process`, `outbound.send`), contatos, conversas e histórico no painel, resposta manual dentro da janela de 24h | 1 | A escrever |
+| 2 | `fase-2-whatsapp` | Embedded Signup (coexistência), webhook assinado, fila pg-boss (`inbound.process`, `outbound.send`), contatos, conversas e histórico no painel, resposta manual dentro da janela de 24h | 1 | **Plano escrito** (`2026-12-04-ruby-fase-2-whatsapp.md`), aguardando revisão do Davi |
 | 3 | `fase-3-menu-guiado` | Editor de menu no painel com pré-visualização; máquina de estados por conversa (expiração 30 min); opções agendar/remarcar/atendente/resposta fixa; pausa do bot; echoes da coexistência | 2 | A escrever |
 | 4 | `fase-4-agendamento` | Agenda interna do Ruby (tabela `appointment` como fonte da verdade, sem Google); disponibilidade = horários − agendamentos do Ruby − antecedência 2h; fluxo agendar/remarcar/cancelar ponta a ponta pelo WhatsApp; tela de Agendamentos | 3 | A escrever |
 | 5 | `fase-5-automacoes` | Templates da Meta, confirmação imediata, lembrete, pós-atendimento, resumo do dia, avisos ao dono, idempotência e cancelamento/reagendamento de jobs. Sem dependência do Google (`{link_meet}` e confirmação de eventos criados no Calendar ficam para a Fase 6) | 4 | A escrever |
@@ -36,8 +36,8 @@ Tabela completa na spec, seção 8.7. Resumo:
 
 Ao escrever o plano de cada fase, o agente lê os arquivos do Mariana listados e adapta para `tenant_id`, npm e Drizzle 1.0.
 
-## Decisão pendente antes do plano da Fase 2
-**Agenda por negócio ou por profissional?** Ver spec, seção 13.
+## Decisão da agenda
+**Por negócio** [decisão do Davi, 2026-12-04]. Sem tabela `professional`. Ver spec, seção 13.
 
 ## Bloqueios externos (Davi)
 - Meta: Business verificado + Tech Provider + app com Embedded Signup — necessário para testes reais da Fase 2 (até lá, número de teste da Meta).

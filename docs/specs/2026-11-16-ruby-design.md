@@ -2,7 +2,7 @@
 
 **Data:** 2026-11-16
 **Autor:** Davi Curty (produto) · Claude (redação)
-**Status:** Em execução (Fase 1). Revisado em 2026-11-18: npm, versões fixadas, regras do Drizzle 1.0, reaproveitamento do Mariana-Core (8.7), questão da agenda (13). Revisado em 2026-11-30: automação de mensagens antes dos utilitários do Google; agenda interna como fonte da verdade (6.2, 6.4, 10).
+**Status:** Em execução (Fase 1). Revisado em 2026-11-18: npm, versões fixadas, regras do Drizzle 1.0, reaproveitamento do Mariana-Core (8.7), questão da agenda (13). Revisado em 2026-12-04: agenda por negócio (13). Revisado em 2026-11-30: automação de mensagens antes dos utilitários do Google; agenda interna como fonte da verdade (6.2, 6.4, 10).
 
 > Legenda: itens marcados **[decisão do Davi]** foram definidos por ele. Itens marcados **[escolha do Claude]** foram propostos e aceitos em conversa ou são decisões menores tomadas na redação. Itens marcados **[a cargo do builder]** ficam livres para quem implementar.
 
@@ -320,8 +320,8 @@ A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md
 
 ## 13. Questões em aberto
 
-**Bloqueia o plano da Fase 2 em diante (decidir antes):**
-- **Agenda por negócio ou por profissional?** Opção A: uma agenda por negócio (e um Google Calendar por negócio na Fase 6). Opção B: cada profissional (barbeiro, dentista) com a própria agenda (e o próprio Calendar na Fase 6), e o cliente escolhe o profissional ou recebe o primeiro livre, como os consultores do Mariana. A opção B acrescenta a tabela `professional`, a relação serviço × profissional, `appointment.professional_id`, `google_connection` por profissional e um passo "escolher profissional" no menu.
+**Decidido:**
+- ~~**Agenda por negócio ou por profissional?**~~ **Por negócio (opção A)** [decisão do Davi, 2026-12-04]. Texto original: Opção A: uma agenda por negócio (e um Google Calendar por negócio na Fase 6). Opção B: cada profissional (barbeiro, dentista) com a própria agenda (e o próprio Calendar na Fase 6), e o cliente escolhe o profissional ou recebe o primeiro livre, como os consultores do Mariana. A opção B acrescenta a tabela `professional`, a relação serviço × profissional, `appointment.professional_id`, `google_connection` por profissional e um passo "escolher profissional" no menu.
 
 **Não bloqueiam a v1:**
 - Limites exatos de disparo para lista por plano.
