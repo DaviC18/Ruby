@@ -14,9 +14,16 @@ const INK = "#f1eceb";
 const MUTED = "#b3a9a7";
 const RUBY = "#c0263f";
 
-export default async function Image() {
+// Cached so the image is prerendered at build time (Cache Components treats
+// uncached file reads as request-time work).
+async function loadMark() {
+  "use cache";
   const mark = await readFile(join(process.cwd(), "public/ruby-mark.png"));
-  const markSrc = `data:image/png;base64,${mark.toString("base64")}`;
+  return `data:image/png;base64,${mark.toString("base64")}`;
+}
+
+export default async function Image() {
+  const markSrc = await loadMark();
 
   return new ImageResponse(
     <div

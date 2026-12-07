@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CallBoard } from "@/components/painel/call-board";
 import { TodayAgenda } from "@/components/painel/today-agenda";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { requireCurrentTenant } from "@/lib/current-tenant";
 import { demoNow, getDemoDay } from "@/lib/demo-data";
 import { formatDay, formatShortDate, minutesAgo } from "@/lib/format";
@@ -127,14 +127,15 @@ async function Inicio() {
                     Pediu atendente
                   </p>
                   <p className="mt-2 line-clamp-2 text-sm">“{r.preview}”</p>
-                  <Button
-                    size="lg"
-                    className="mt-3 w-full"
-                    render={<Link href={`/conversas?c=${r.id}`} />}
-                    nativeButton={false}
+                  <Link
+                    href={`/conversas?c=${r.id}`}
+                    className={cn(
+                      buttonVariants({ size: "lg" }),
+                      "mt-3 w-full",
+                    )}
                   >
                     Responder
-                  </Button>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -258,15 +259,15 @@ async function Inicio() {
               ))}
             </ol>
             {nextStep?.href && (
-              <Button
-                variant="outline"
-                size="lg"
-                className="mt-4 w-full"
-                render={<Link href={nextStep.href} />}
-                nativeButton={false}
+              <Link
+                href={nextStep.href}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "mt-4 w-full",
+                )}
               >
                 Continuar: {nextStep.label}
-              </Button>
+              </Link>
             )}
           </section>
         )}

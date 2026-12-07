@@ -18,7 +18,7 @@
 | 7 | `fase-7-planos-cobranca` | Contagem de atendimentos (janela 24h, ciclo mensal), avisos 80%/100%, bloqueio ao atingir limite, Stripe Checkout + Portal + webhooks, `BillingProvider` | 2 | A escrever |
 | 8 | `fase-8-disparos` | Disparo para lista (planilha/tag), limite por plano, opt-out | 5, 6, 7 | A escrever |
 | 9 | `fase-9-painel-admin` | Notificações, tela Clientes, admin interno (`platform_admin`), exclusão/exportação de dados (LGPD) | 7 | A escrever |
-| 10 | `fase-10-lancamento` Polimento final da landing (GSAP, conteúdo de lançamento), polimento (Impeccable `/polish`, `/audit`), acessibilidade, E2E completos, deploy, checklist de verificação Meta/Google | todas | A escrever |
+| 10 | `fase-10-lancamento` Polimento final da landing (GSAP, conteúdo de lançamento; revisar os textos no presente da prévia e os nomes de negócios de exemplo, decisão do Davi em 2026-12-07; regras de layout da Taste deixadas de fora na Fase 2), polimento (Impeccable `/polish`, `/audit`), acessibilidade, E2E completos, deploy, checklist de verificação Meta/Google | todas | A escrever |
 | — | Mobile | Framework a definir pelo Davi após o web | 10 | Futuro |
 | — | IA | Texto livre substituindo o menu, plano superior | 10 | Futuro |
 

@@ -3,7 +3,7 @@
 import { Check, Clock, Eye, MapPin, Video, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { Appointment, AppointmentStatus } from "@/lib/demo-data";
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -80,14 +80,12 @@ export function TodayAgenda({
             )}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="lg"
-          render={<Link href="/agendamentos" />}
-          nativeButton={false}
+        <Link
+          href="/agendamentos"
+          className={buttonVariants({ variant: "outline", size: "lg" })}
         >
           Ver agendamentos
-        </Button>
+        </Link>
       </header>
 
       <ol>
