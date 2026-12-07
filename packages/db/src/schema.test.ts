@@ -179,6 +179,15 @@ describe("check constraints", () => {
 		).rejects.toMatchObject(CHECK_VIOLATION);
 	});
 
+	it("rejects an unknown membership role", async () => {
+		const u = await insertUser("role");
+		await expect(
+			db.execute(
+				sql`insert into membership (tenant_id, user_id, role) values (${tenantId}, ${u.id}, 'admin')`,
+			),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
 	it("rejects a non-positive duration and a negative price", async () => {
 		const base = { tenantId, name: "Corte", modality: "in_person" as const };
 		await expect(

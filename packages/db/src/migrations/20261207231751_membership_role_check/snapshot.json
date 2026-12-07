@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "725e3d91-4a55-4962-b333-99510a1fc04b",
+  "prevIds": [
+    "33b2c788-f151-48ab-98fa-556706c9b02a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "membership"
+      ],
+      "writes": [
+        "s|ck|public.membership.membership_role_check",
+        "n|ck|public.membership.membership_role_check",
+        "e|ck|public.membership.membership_role_check",
+        "n|con|public.membership.membership_role_check"
+      ],
+      "reads": [
+        "n|tbl|public.membership",
+        "n|sch|public",
+        "n|col|public.membership.role"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "membership",
+        "name": "membership_role_check",
+        "value": "\"role\" in ('owner')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

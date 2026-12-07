@@ -9,6 +9,23 @@ Produto e arquitetura: `docs/specs/2026-11-16-ruby-design.md`. Fases e status: `
 - Planos rodam com `superpowers:subagent-driven-development` nas regras da spec, seção 9.4. Elas valem acima do texto da skill: subagente não commita, parar após cada task, revisão a partir do working tree, um implementador por vez.
 - Não suba dev server em segundo plano (`npm run dev` é do Davi). Servidor que você subir para teste, derrube ao terminar, só pelo PID que você subiu.
 - Antes de dizer que terminou, rode a sequência do CI (README, "Verificar").
+- O hook `.claude/hooks/block-git-writes.mjs` bloqueia git de escrita (add, commit, stash, checkout, reset, troca de branch) para a sessão e para os subagentes.
+
+## Subagentes
+Ficam em `.claude/agents/`. A sessão principal é o controlador (spec 9.4): despacha pelo nome, com `model` explícito, e não implementa task. Use-os também fora dos planos, sempre que o trabalho couber num papel.
+
+| Papel | Agente | Quando |
+|---|---|---|
+| Planejador | `ruby-planner` | Escrever ou dividir o plano de uma fase em `docs/plans/` |
+| Arquiteto | `ruby-architect` | Decisão técnica que o plano não resolve, mudança entre pacotes (somente leitura) |
+| Desenvolvedor | `ruby-implementer` | Uma task do plano por vez, com TDD; também o fix loop da revisão |
+| Banco | `ruby-db` | Task que cria ou altera tabela, coluna, índice ou migração |
+| Validador | `ruby-reviewer` | Depois de cada implementador e na revisão de fase (somente leitura) |
+| Segurança | `ruby-security-reviewer` | Tasks `opus` (webhook, criptografia, idempotência, cobrança), auth e revisão de fase, em paralelo ao validador |
+| Testador | `ruby-tester` | Lacunas de teste, E2E de fim de fase, verificação final do CI |
+| Depurador | `ruby-debugger` | Bug ou teste falhando sem causa óbvia |
+
+Fluxo por task: (`ruby-architect` se houver dúvida) → `ruby-implementer` ou `ruby-db` → `ruby-reviewer` (+ `ruby-security-reviewer` nas tasks `opus`) → fix loop até aprovar → `ruby-tester` quando o revisor apontar lacuna → portão do Davi.
 
 ## Código
 - Interface em pt-BR; código, nomes e comentários em inglês.
