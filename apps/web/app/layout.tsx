@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Chivo, Chivo_Mono } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const chivo = Chivo({
@@ -13,6 +14,7 @@ const chivoMono = Chivo_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: SITE_URL,
   title: "Ruby",
   description: "Atendimento e agendamento pelo WhatsApp para o seu negócio.",
 };

@@ -16,3 +16,6 @@ playwright-report
 # agent workspaces
 .superpowers/
 .claude/worktrees/
+
+# design-taste-frontend working files (deal history, gate)
+.taste-skill/

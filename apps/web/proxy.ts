@@ -7,9 +7,18 @@ import { PATH_HEADER } from "@/lib/path-header";
 // requireCurrentTenant() in the painel and in each Server Function.
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const path = `${pathname}${search}`;
+  const hasSession = Boolean(getSessionCookie(request));
 
-  if (!getSessionCookie(request)) {
+  // "/" is the public landing page; an owner with a session goes straight to
+  // the painel. A stale cookie lands on /inicio, which sends it to /entrar.
+  if (pathname === "/") {
+    return hasSession
+      ? NextResponse.redirect(new URL("/inicio", request.url))
+      : NextResponse.next();
+  }
+
+  const path = `${pathname}${search}`;
+  if (!hasSession) {
     const login = new URL("/entrar", request.url);
     login.searchParams.set("next", path);
     return NextResponse.redirect(login);
@@ -22,7 +31,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except the public pages (/, /entrar, /cadastro), Next's own
-  // assets and files with an extension (icons, images).
-  matcher: ["/((?!_next/|entrar|cadastro|.*\\..*).+)"],
+  // "/" plus everything except the public pages (/entrar, /cadastro), the
+  // share image, Next's own assets and files with an extension (icons,
+  // images, robots.txt, sitemap.xml).
+  matcher: ["/", "/((?!_next/|entrar|cadastro|opengraph-image|.*\\..*).+)"],
 };

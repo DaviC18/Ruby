@@ -31,6 +31,7 @@ A Fase 7 pode andar em paralelo com as Fases 3–6 depois da 2.
 - Só vira `available` ("Disponível") o que está implementado e coberto por E2E; o resto fica "Em breve". Nada de depoimentos, logos, números ou clientes inventados.
 - Preços e limites vêm sempre de `PLANS` (`packages/shared`). Planos pagos ficam "Em breve" até a Fase 7 ligar a cobrança.
 - Todo plano de fase traz esse passo na task final ("Atualizar a landing").
+- **Fase 4:** o Step "Atualizar a landing" inclui o vídeo curto da landing (15–30 s, sem som, loop): gravação real do cliente agendando pelo WhatsApp e o horário aparecendo no painel. MP4 H.264 + WebM, menos de 2 MB, `poster`, `preload="none"`, `muted playsinline`, botão de pausa. [decisão do Davi, 2026-12-07]
 
 ## O que vem do Mariana-Core em cada fase
 Tabela completa na spec, seção 8.7. Resumo:

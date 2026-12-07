@@ -123,7 +123,7 @@ apps/web/
 
 ---
 
-### Task 2: Landing page pública e entrada pelo `/`
+### Task 2: Landing page pública e entrada pelo `/` ✅ (verificada em 2026-12-07)
 
 **Files:**
 - Create: `apps/web/lib/landing-content.ts`, `apps/web/components/landing/*.tsx` (seções), `apps/web/app/robots.ts`, `apps/web/app/sitemap.ts`, `apps/web/e2e/landing.spec.ts`
@@ -135,23 +135,32 @@ apps/web/
   - A página do `/` não lê `cookies()`/`headers()`: fica estática (pré-renderizada, boa para SEO e tempo de carga). Quem decide o redirect é o proxy.
   - `landing-content.ts` (fonte única do conteúdo que muda com o projeto):
     - `LANDING_FEATURES: { id: string; title: string; description: string; status: "available" | "soon"; phase: number }[]`. Nesta task `available` só o que a Fase 1 entregou (cadastro self-service, horários de funcionamento, serviços); WhatsApp, conversas, menu guiado, agendamento, automações, Google e cobrança como `soon`. A Task 13 promove o que a Fase 2 entregar.
+    - `LANDING_SEGMENTS: { id: string; label: string; greeting: string; services: string[] }[]` (barbearia, clínica, cafeteria, lanchonete, estética…): saudação e serviços de exemplo que a prévia da conversa usa quando o visitante escolhe o segmento.
     - `LANDING_STEPS` (como funciona, 3 passos) e `LANDING_FAQ: { question: string; answer: string }[]` (API oficial da Meta e coexistência com o app WhatsApp Business; custos de envio da Meta cobrados direto do dono; dados do dono e isolamento entre negócios; Google é opcional).
     - Preços e limites dos planos vêm de `PLANS` (`@ruby/shared`), nunca digitados na landing. Enquanto a cobrança não existir (Fase 7), Pro e Empresarial aparecem com "Em breve" e só o Free tem CTA.
-  - Seções: hero (proposta + "Criar conta grátis" → `/cadastro` e "Entrar" → `/entrar`), como funciona, funcionalidades (selo "Disponível"/"Em breve"), para quem (barbearias, clínicas, consultórios, cafeterias, lanchonetes), planos, FAQ, rodapé. Copy em pt-BR, voz profissional e sóbria (PRODUCT.md). Marca do DESIGN.md (vermelho rubi, Chivo/Chivo Mono). Sem depoimentos, logos, métricas ou capturas falsas.
+  - Seções: hero (proposta + "Criar conta grátis" → `/cadastro` e "Entrar" → `/entrar`), como funciona (diagrama animado WhatsApp → Ruby → agenda e painel), funcionalidades (selo "Disponível"/"Em breve"), painel (`app-frame`), para quem (botões de segmento que trocam saudação e serviços da conversa; troca só por clique, nunca automática), planos, FAQ, rodapé. Copy em pt-BR, voz profissional e sóbria (PRODUCT.md). Marca do DESIGN.md (vermelho rubi, Chivo/Chivo Mono). Sem depoimentos, logos, métricas ou capturas falsas.
   - SEO: `metadata` com título "Ruby — atendimento e agendamento pelo WhatsApp", descrição, `openGraph` e `metadataBase` de `NEXT_PUBLIC_SITE_URL` (default `http://localhost:3000`). `robots.ts`: permite `/`, `/entrar`, `/cadastro`; bloqueia `/inicio`, `/configuracoes`, `/onboarding`, `/conversas`, `/integracoes`. `sitemap.ts`: `/`.
   - Animação: mínima nesta fase e sempre com `prefers-reduced-motion`; o GSAP completo fica para o polimento da Fase 10.
+  - **Decisões do Davi (2026-12-07):**
+    - Taste como **método e gate** (tipo `software`, plano por telas, copy, momentos, checklist, `gate.mjs` sobre o build de produção numa porta própria); o código é Tailwind com os tokens do `DESIGN.md`. **Não** copiar o kit CSS da Taste (`system.css`/`system.js`) para `public/`. Fragmentos da Taste (`assets/ui/chat`, `calendar`, `checklist`) só como referência, reescritos em Tailwind. Os sorteios (`deal`) valem para hero, navegação e momentos; cores e fontes vêm do `DESIGN.md`. `copy-lint.mjs` não conhece pt-BR: a copy é revisada lendo, com `copy-voice.md`.
+    - **Prévia com selo:** o hero mostra a conversa completa (menu e agendamento) como prévia do produto; as funcionalidades ainda não entregues levam "Em breve" na seção de funcionalidades.
+    - **Sem fotos:** o Ruby atende qualquer negócio, então a página mostra o funcionamento do próprio Ruby (interface em HTML e diagrama), nunca fotos de um ramo. Fotos só entram depois do lançamento, numa seção de casos com clientes reais e autorização.
+    - **Vídeo:** fora desta fase; entra depois da Fase 4 (roadmap).
+  - Componentes (`apps/web/components/landing/`): `site-header` (client só no menu do celular), `hero`, `chat-preview` (client, GSAP com `useGSAP` + `gsap.matchMedia()`), `how-it-works`, `features` + `feature-card` (selo via `ui/badge` do shadcn), `panel-preview` (`app-frame` reaproveitando `CallBoard`/`TodayAgenda` com `lib/demo-data.ts`), `audience` (client: escolha de segmento alimentando a prévia), `flow-diagram` (SVG), `pricing`, `faq` (`<details>` nativo), `closing-cta`, `site-footer`; `app/opengraph-image.tsx` com `next/og`.
+  - Skills: `design-taste-frontend`, `gsap-react`/`gsap-core`/`gsap-timeline` (`gsap-scrolltrigger` só se o momento for seção fixada), `vercel-react-best-practices`, `shadcn`, `web-design-guidelines`.
 
-- [ ] **Step 1: E2E que falha** `landing.spec.ts`:
+- [x] **Step 1: E2E que falha** `landing.spec.ts`:
   - `"visitante sem sessão vê a landing no /"` (h1 visível, URL continua `/`, "Criar conta grátis" leva a `/cadastro`).
   - `"dono com sessão que abre / vai para /inicio"`.
   - `"painel sem sessão continua indo para o login"` (`/inicio` → `/entrar?next=%2Finicio`).
   - `"funcionalidade não entregue aparece como Em breve"` (ex.: card "Agendamento pelo WhatsApp" com "Em breve").
   - `"planos mostram os preços de PLANS"` (R$ 0, R$ 90, R$ 300).
+  - `"escolher um segmento troca a conversa de exemplo"` (clicar "Clínica" mostra a saudação da clínica).
   - `"robots.txt bloqueia o painel"` (`GET /robots.txt` contém `Disallow: /inicio`).
-- [ ] **Step 2:** `npx -w @ruby/web playwright test e2e/landing.spec.ts` → falha.
-- [ ] **Step 3:** Implementar com a skill `design-taste-frontend`; depois `web-design-guidelines` na landing; corrigir.
-- [ ] **Step 4:** E2E inteiro → PASS (inclui `auth` e `onboarding`, que dependem do proxy); Biome e typecheck limpos.
-- [ ] **Step 5: Entregar sem commit** — `feat(web): public landing page at / and session redirect`.
+- [x] **Step 2:** `npx -w @ruby/web playwright test e2e/landing.spec.ts` → falha.
+- [x] **Step 3:** Implementar com a skill `design-taste-frontend`; depois `web-design-guidelines` na landing; corrigir.
+- [x] **Step 4:** E2E inteiro → PASS (inclui `auth` e `onboarding`, que dependem do proxy); Biome e typecheck limpos.
+- [x] **Step 5: Entregar sem commit** — `feat(web): public landing page at / and session redirect`.
 
 ---
 

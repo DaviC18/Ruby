@@ -1,0 +1,93 @@
+import { PLANS } from "@ruby/shared";
+import { cn } from "cn";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
+import { TodayAgenda } from "@/components/painel/today-agenda";
+import { buttonVariants } from "@/components/ui/button";
+import { getDemoDay } from "@/lib/demo-data";
+import { LANDING_SEGMENTS } from "@/lib/landing-content";
+import { ChatLoop } from "./chat-loop";
+import { buildConversation } from "./conversation";
+import { LANDING_DEMO_NOW } from "./demo-clock";
+import { wrap } from "./section";
+
+const segment = LANDING_SEGMENTS[0];
+
+export function Hero() {
+  const { appointments } = getDemoDay(LANDING_DEMO_NOW);
+  // The card shows the end of a booking: the slots offered, the pick, the confirmation.
+  const ending = segment ? buildConversation(segment).slice(-3) : [];
+
+  return (
+    <section
+      aria-labelledby="hero-titulo"
+      className="relative overflow-hidden pt-28 pb-16 sm:pt-32 lg:min-h-svh lg:pb-0"
+    >
+      <div className={`${wrap} grid gap-12 lg:grid-cols-12 lg:gap-8`}>
+        <div className="lg:col-span-5 lg:pt-6" data-enter="">
+          <h1
+            id="hero-titulo"
+            className="text-4xl leading-[1.04] font-medium tracking-tight text-balance sm:text-5xl lg:text-[3.25rem]"
+          >
+            Atendimento pelo WhatsApp para negócios locais
+          </h1>
+          <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
+            O Ruby responde seus clientes com um menu, marca o horário livre na
+            agenda e avisa você no painel. Com o mesmo número do seu WhatsApp
+            Business.
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link
+              href="/cadastro"
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "h-11 rounded-full px-5 text-base",
+              )}
+            >
+              Criar conta grátis
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            </Link>
+            <Link
+              href="#como-funciona"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg" }),
+                "h-11 rounded-full px-5 text-base",
+              )}
+            >
+              Ver como funciona
+            </Link>
+          </div>
+          <p className="mt-6 text-sm text-muted-foreground">
+            Plano Free com{" "}
+            <span className="font-mono tabular-nums">
+              {PLANS.free.attendancesPerMonth}
+            </span>{" "}
+            atendimentos por mês. API oficial do WhatsApp.
+          </p>
+        </div>
+
+        {/* The product on a lit ground: the day's agenda cut by the frame, and
+            the end of a booking over its lower-left corner. */}
+        <div className="relative lg:col-span-6 lg:col-start-7">
+          <div className="relative h-80 overflow-hidden rounded-2xl border border-board-line bg-[radial-gradient(120%_90%_at_85%_0%,oklch(0.3_0.11_20),oklch(0.13_0.02_20)_60%)] sm:h-[28rem] lg:h-[44rem]">
+            <div
+              inert
+              aria-hidden="true"
+              className="absolute top-8 right-4 left-8 rounded-xl max-lg:min-w-[34rem] border border-board-line bg-background p-6 shadow-2xl shadow-black/50 sm:top-12 sm:right-8 sm:left-12"
+            >
+              <TodayAgenda
+                appointments={appointments}
+                initialNow={LANDING_DEMO_NOW}
+              />
+            </div>
+          </div>
+          {segment && (
+            <div className="absolute bottom-6 left-6 hidden w-[19rem] sm:block">
+              <ChatLoop business={segment.business} messages={ending} />
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

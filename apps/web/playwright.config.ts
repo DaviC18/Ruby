@@ -46,7 +46,7 @@ export default defineConfig({
       url: WEB_URL,
       reuseExistingServer: false,
       timeout: 300_000,
-      env: { NEXT_PUBLIC_API_URL: API_URL },
+      env: { NEXT_PUBLIC_API_URL: API_URL, NEXT_PUBLIC_SITE_URL: WEB_URL },
     },
   ],
 });
