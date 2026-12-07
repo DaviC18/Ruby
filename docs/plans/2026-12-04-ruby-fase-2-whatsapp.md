@@ -165,7 +165,7 @@ apps/web/
 
 ---
 
-### Task 3: Schema — conexão, contatos, conversas e mensagens
+### Task 3: Schema — conexão, contatos, conversas e mensagens ✅ (revisada em 2026-12-07)
 
 **Files:**
 - Create: `packages/db/src/schema/whatsapp.ts`, migração via `npm run db:generate` (nome `whatsapp`), `packages/shared/src/whatsapp.ts` (+ export no `index.ts`), `packages/shared/src/whatsapp.test.ts`
@@ -180,11 +180,11 @@ apps/web/
   - Relações em `relations.ts`: tenant → many dos quatro; contact ↔ conversation; conversation → many message.
 - Produces (`@ruby/shared`): `MESSAGE_MAX_LENGTH = 4096`; `replyInput = z.object({ body: z.string().trim().min(1).max(4096), idempotencyKey: z.uuid() })`; `connectWhatsAppInput = z.object({ code: z.string().min(1), wabaId: z.string().regex(/^\d+$/), phoneNumberId: z.string().regex(/^\d+$/), coexistence: z.boolean() })`; `manualConnectInput = z.object({ wabaId, phoneNumberId, displayPhoneNumber: z.string().min(1), accessToken: z.string().min(1) })`; DTOs `whatsappConnectionDto` (`{ status: "connected", displayPhoneNumber, verifiedName: string|null, coexistence } | { status: "disconnected" }`), `contactDto` (`id, phone, displayName` = `name ?? profileName ?? phone`, `optedOut: boolean`), `messageDto` (`id, direction, type, body: string|null, status, createdAt: string ISO`), `conversationSummaryDto` (`id, contact, lastMessage: messageDto|null, lastInboundAt: string|null, windowOpen: boolean`).
 
-- [ ] **Step 1: Testes que falham** em `schema.test.ts`: `"one WhatsApp connection per tenant and per connected phone_number_id"` (23505 nos dois casos); `"a disconnected row does not hold the phone_number_id"` (tenant A `disconnected` com o número + tenant B `connected` com o mesmo → insere); `"contact is unique per tenant and wa_id, not across tenants"`; `"wa_message_id is globally unique"`; `"idempotency_key is unique per tenant"`; `"rejects unknown message direction and status"` (23514); `"deleting the tenant removes connection, contacts, conversations and messages"`. Em `whatsapp.test.ts` (shared): `replyInput` rejeita corpo só com espaços e com 4097 chars; `connectWhatsAppInput` rejeita `phoneNumberId` com letras.
-- [ ] **Step 2:** `npm test -w @ruby/db -w @ruby/shared` → falham.
-- [ ] **Step 3:** Escrever schema, relações e Zod; `npm run db:generate` (conferir o SQL gerado: CHECKs, uniques, o índice único parcial de `phone_number_id` com `WHERE status = 'connected'`, FKs com cascade). Adicionar as quatro tabelas em `TRUNCATED_TABLES`.
-- [ ] **Step 4:** Testes de db, shared e api → PASS; `npm ls drizzle-orm drizzle-kit` só rc.5.
-- [ ] **Step 5: Entregar sem commit** — `feat(db): whatsapp connection, contacts, conversations and messages`.
+- [x] **Step 1: Testes que falham** em `schema.test.ts`: `"one WhatsApp connection per tenant and per connected phone_number_id"` (23505 nos dois casos); `"a disconnected row does not hold the phone_number_id"` (tenant A `disconnected` com o número + tenant B `connected` com o mesmo → insere); `"contact is unique per tenant and wa_id, not across tenants"`; `"wa_message_id is globally unique"`; `"idempotency_key is unique per tenant"`; `"rejects unknown message direction and status"` (23514); `"deleting the tenant removes connection, contacts, conversations and messages"`. Em `whatsapp.test.ts` (shared): `replyInput` rejeita corpo só com espaços e com 4097 chars; `connectWhatsAppInput` rejeita `phoneNumberId` com letras.
+- [x] **Step 2:** `npm test -w @ruby/db -w @ruby/shared` → falham.
+- [x] **Step 3:** Escrever schema, relações e Zod; `npm run db:generate` (conferir o SQL gerado: CHECKs, uniques, o índice único parcial de `phone_number_id` com `WHERE status = 'connected'`, FKs com cascade). Adicionar as quatro tabelas em `TRUNCATED_TABLES`.
+- [x] **Step 4:** Testes de db, shared e api → PASS; `npm ls drizzle-orm drizzle-kit` só rc.5.
+- [x] **Step 5: Entregar sem commit** — `feat(db): whatsapp connection, contacts, conversations and messages`.
 
 ---
 

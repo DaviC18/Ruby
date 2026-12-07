@@ -3,7 +3,17 @@ import { eq, like, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "./client";
-import { businessHours, membership, service, tenant, user } from "./schema";
+import {
+	businessHours,
+	contact,
+	conversation,
+	membership,
+	message,
+	service,
+	tenant,
+	user,
+	whatsappConnection,
+} from "./schema";
 
 const TEST_URL =
 	process.env.DATABASE_URL_TEST ??
@@ -134,8 +144,10 @@ describe("tenant schema", () => {
 
 // Zod guards the API, but the database must refuse the same bad values so a
 // bug or a manual write cannot store something the DTOs fail to parse.
+const CHECK_VIOLATION = { cause: { code: "23514" } };
+const UNIQUE_VIOLATION = { cause: { code: "23505" } };
+
 describe("check constraints", () => {
-	const CHECK_VIOLATION = { cause: { code: "23514" } };
 	let tenantId: string;
 
 	beforeAll(async () => {
@@ -198,5 +210,199 @@ describe("check constraints", () => {
 				.insert(service)
 				.values({ ...base, durationMin: 30, priceBrlCents: -1 }),
 		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+});
+
+describe("whatsapp schema", () => {
+	async function insertTenant(suffix: string) {
+		const [t] = await db
+			.insert(tenant)
+			.values({ name: `Studio ${suffix}`, slug: `${SLUG_PREFIX}wa-${suffix}` })
+			.returning();
+		if (!t) throw new Error("tenant not inserted");
+		return t;
+	}
+
+	function connectionValues(
+		tenantId: string,
+		phoneNumberId: string,
+		status: "connected" | "disconnected" = "connected",
+	) {
+		return {
+			tenantId,
+			wabaId: "100200300",
+			phoneNumberId,
+			displayPhoneNumber: "+55 11 99999-0000",
+			status,
+		};
+	}
+
+	async function insertConversation(tenantId: string, waId: string) {
+		const [c] = await db
+			.insert(contact)
+			.values({ tenantId, waId, phone: `+${waId}` })
+			.returning();
+		if (!c) throw new Error("contact not inserted");
+		const [conv] = await db
+			.insert(conversation)
+			.values({ tenantId, contactId: c.id })
+			.returning();
+		if (!conv) throw new Error("conversation not inserted");
+		return { contact: c, conversation: conv };
+	}
+
+	it("one WhatsApp connection per tenant and per connected phone_number_id", async () => {
+		const a = await insertTenant("conn-a");
+		const b = await insertTenant("conn-b");
+		await db.insert(whatsappConnection).values(connectionValues(a.id, "111"));
+
+		await expect(
+			db.insert(whatsappConnection).values(connectionValues(a.id, "222")),
+		).rejects.toMatchObject(UNIQUE_VIOLATION);
+		await expect(
+			db.insert(whatsappConnection).values(connectionValues(b.id, "111")),
+		).rejects.toMatchObject(UNIQUE_VIOLATION);
+	});
+
+	it("a disconnected row does not hold the phone_number_id", async () => {
+		const a = await insertTenant("disc-a");
+		const b = await insertTenant("disc-b");
+		await db
+			.insert(whatsappConnection)
+			.values(connectionValues(a.id, "333", "disconnected"));
+
+		await expect(
+			db.insert(whatsappConnection).values(connectionValues(b.id, "333")),
+		).resolves.toBeDefined();
+	});
+
+	it("rejects an unknown connection status", async () => {
+		const t = await insertTenant("conn-status");
+		await expect(
+			db.execute(
+				sql`insert into whatsapp_connection (tenant_id, waba_id, phone_number_id, display_phone_number, status) values (${t.id}, '1', '444', '+1', 'paused')`,
+			),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
+	it("contact is unique per tenant and wa_id, not across tenants", async () => {
+		const a = await insertTenant("contact-a");
+		const b = await insertTenant("contact-b");
+		const values = { waId: "5511999990001", phone: "+5511999990001" };
+		await db.insert(contact).values({ tenantId: a.id, ...values });
+
+		await expect(
+			db.insert(contact).values({ tenantId: a.id, ...values }),
+		).rejects.toMatchObject(UNIQUE_VIOLATION);
+		await expect(
+			db.insert(contact).values({ tenantId: b.id, ...values }),
+		).resolves.toBeDefined();
+	});
+
+	it("wa_message_id is globally unique", async () => {
+		const a = await insertTenant("wamid-a");
+		const b = await insertTenant("wamid-b");
+		const ca = await insertConversation(a.id, "5511999990002");
+		const cb = await insertConversation(b.id, "5511999990002");
+		const base = {
+			direction: "inbound" as const,
+			type: "text",
+			status: "received" as const,
+			waMessageId: "wamid.schema-test-1",
+		};
+		await db.insert(message).values({
+			tenantId: a.id,
+			conversationId: ca.conversation.id,
+			...base,
+		});
+
+		await expect(
+			db.insert(message).values({
+				tenantId: b.id,
+				conversationId: cb.conversation.id,
+				...base,
+			}),
+		).rejects.toMatchObject(UNIQUE_VIOLATION);
+	});
+
+	it("idempotency_key is unique per tenant", async () => {
+		const a = await insertTenant("idem-a");
+		const b = await insertTenant("idem-b");
+		const ca = await insertConversation(a.id, "5511999990003");
+		const cb = await insertConversation(b.id, "5511999990003");
+		const base = {
+			direction: "outbound" as const,
+			type: "text",
+			status: "pending" as const,
+			idempotencyKey: "6f1c2c1e-3b8a-4c39-9d0e-2a4b5c6d7e8f",
+		};
+		await db.insert(message).values({
+			tenantId: a.id,
+			conversationId: ca.conversation.id,
+			...base,
+		});
+
+		await expect(
+			db.insert(message).values({
+				tenantId: a.id,
+				conversationId: ca.conversation.id,
+				...base,
+			}),
+		).rejects.toMatchObject(UNIQUE_VIOLATION);
+		await expect(
+			db.insert(message).values({
+				tenantId: b.id,
+				conversationId: cb.conversation.id,
+				...base,
+			}),
+		).resolves.toBeDefined();
+	});
+
+	it("rejects unknown message direction and status", async () => {
+		const t = await insertTenant("msg-check");
+		const { conversation: conv } = await insertConversation(
+			t.id,
+			"5511999990004",
+		);
+		await expect(
+			db.execute(
+				sql`insert into message (tenant_id, conversation_id, direction, type, status) values (${t.id}, ${conv.id}, 'sideways', 'text', 'received')`,
+			),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+		await expect(
+			db.execute(
+				sql`insert into message (tenant_id, conversation_id, direction, type, status) values (${t.id}, ${conv.id}, 'inbound', 'text', 'lost')`,
+			),
+		).rejects.toMatchObject(CHECK_VIOLATION);
+	});
+
+	it("deleting the tenant removes connection, contacts, conversations and messages", async () => {
+		const t = await insertTenant("wa-cascade");
+		await db.insert(whatsappConnection).values(connectionValues(t.id, "555"));
+		const { conversation: conv } = await insertConversation(
+			t.id,
+			"5511999990005",
+		);
+		await db.insert(message).values({
+			tenantId: t.id,
+			conversationId: conv.id,
+			direction: "inbound",
+			type: "text",
+			body: "Oi",
+			status: "received",
+		});
+
+		await db.delete(tenant).where(eq(tenant.id, t.id));
+
+		const counts = await Promise.all([
+			db
+				.select()
+				.from(whatsappConnection)
+				.where(eq(whatsappConnection.tenantId, t.id)),
+			db.select().from(contact).where(eq(contact.tenantId, t.id)),
+			db.select().from(conversation).where(eq(conversation.tenantId, t.id)),
+			db.select().from(message).where(eq(message.tenantId, t.id)),
+		]);
+		expect(counts.map((rows) => rows.length)).toEqual([0, 0, 0, 0]);
 	});
 });
