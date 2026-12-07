@@ -10,10 +10,10 @@ export function Features() {
       title="Funcionalidades do Ruby"
       lead="O que já funciona hoje e o que chega nas próximas etapas. Esta lista muda a cada entrega."
     >
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:gap-6">
         {LANDING_FEATURES.map((feature) => (
           <li key={feature.id}>
-            <article className="flex h-full flex-col rounded-xl border bg-card p-6">
+            <article className="flex h-full flex-col rounded-xl border bg-card p-6 2xl:p-8">
               {feature.status === "available" ? (
                 <Badge variant="accent" className="self-start">
                   <Check aria-hidden="true" />

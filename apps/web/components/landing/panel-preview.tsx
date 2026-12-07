@@ -25,7 +25,7 @@ export function PanelPreview() {
             {businessName} · Início
           </span>
         </div>
-        <div className="p-4 sm:p-8">
+        <div className="p-2 sm:p-8">
           <CallBoard
             appointments={appointments}
             initialNow={LANDING_DEMO_NOW}

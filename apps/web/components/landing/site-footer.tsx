@@ -6,10 +6,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { wrap } from "./section";
 
 export function SiteFooter() {
+  // pb-20: room for the floating bottom bar below lg (mobile-nav.tsx).
   return (
-    <footer className="border-t bg-sidebar">
-      <div className={`${wrap} py-24 sm:py-32`}>
-        <p className="max-w-4xl text-4xl leading-[1.05] font-medium tracking-tight text-balance sm:text-6xl">
+    <footer className="border-t bg-sidebar pb-20 lg:pb-0">
+      <div className={`${wrap} py-16 sm:py-24 lg:py-32`}>
+        <p className="max-w-4xl text-4xl leading-[1.05] font-medium tracking-tight text-balance sm:text-6xl 2xl:max-w-6xl 2xl:text-7xl">
           Comece pelo plano Free, com{" "}
           <span className="font-mono tabular-nums">
             {PLANS.free.attendancesPerMonth}

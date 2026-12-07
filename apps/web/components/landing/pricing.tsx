@@ -21,7 +21,7 @@ export function Pricing() {
       title="Planos e preços"
       lead="Um atendimento é a conversa com um cliente dentro de 24 horas, com quantas mensagens forem. A contagem recomeça a cada mês."
     >
-      <ul className="grid gap-4 lg:grid-cols-3">
+      <ul className="grid gap-4 lg:grid-cols-3 2xl:gap-6">
         {ORDER.map((id) => {
           const plan = PLANS[id];
           // Paid plans open with billing (roadmap phase 7).

@@ -296,6 +296,7 @@ apps/web/
   - `GET /webhooks/whatsapp`: `hub.mode === "subscribe"` e `safeEqual(hub.verify_token, env)` → 200 texto `hub.challenge`; senão 403.
   - `POST /webhooks/whatsapp`: plugin encapsulado com `addContentTypeParser("application/json", { parseAs: "buffer" })` guardando `request.rawBody`; assinatura inválida/ausente → 401; payload fora do schema → 200 `{ ignored: true }` (não fazer a Meta repetir lixo); para cada `change` com `field === "messages"`: cada mensagem → `queue.send("inbound.process", { phoneNumberId, message, profileName }, { singletonKey: message.id })` (o `profileName` é o do `contacts[]` com o mesmo `wa_id`); cada status → `queue.send("status.process", …, { singletonKey: \`${status.id}:${status.status}\` })`; responde 200 `{ received: true }`. Outros `field` (ex.: `smb_message_echoes`, Fase 3) são ignorados.
   - A rota fica fora do rate limit por IP (`config: { rateLimit: false }`): a Meta manda rajadas do mesmo IP e a assinatura já autentica.
+  - O hook de sessão global já ignora `/webhooks/*` e `/health` (`skipsSessionLookup` em `apps/api/src/auth/plugin.ts`, 2026-12-07): o webhook não gasta consulta de sessão. Não registrar a rota de forma que dependa de `request.session`.
 
 - [ ] **Step 1: Testes que falham** (corpo assinado com HMAC do segredo de teste):
   - `signature.test.ts`: válida → true; header sem `sha256=`, hex curto, hex inválido, segredo errado → false.

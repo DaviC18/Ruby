@@ -9,17 +9,19 @@ export function HowItWorks() {
       lead="Você configura uma vez. Depois, cada mensagem do cliente passa pelo Ruby e vira um horário na agenda."
     >
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
-        <ol className="grid gap-8 lg:col-span-5">
+        <ol className="grid content-start gap-8 lg:col-span-5 2xl:gap-12">
           {LANDING_STEPS.map((step, i) => (
             <li key={step.title} className="flex gap-5">
               <span className="grid size-10 shrink-0 place-items-center rounded-full border border-board-line font-mono text-sm text-link tabular-nums">
                 {i + 1}
               </span>
               <div>
-                <h3 className="text-lg font-semibold tracking-tight">
+                <h3 className="text-lg font-semibold tracking-tight 2xl:text-xl">
                   {step.title}
                 </h3>
-                <p className="mt-1 text-muted-foreground">{step.description}</p>
+                <p className="mt-1 text-muted-foreground 2xl:text-lg">
+                  {step.description}
+                </p>
               </div>
             </li>
           ))}
@@ -35,7 +37,7 @@ export function HowItWorks() {
 // WhatsApp -> Ruby -> agenda and painel, with pulses running along the lines.
 function FlowDiagram() {
   return (
-    <figure className="rounded-2xl border border-board-line bg-board p-6 text-board-foreground sm:p-8">
+    <figure className="mx-auto max-w-[52rem] rounded-2xl border border-board-line bg-board p-6 text-board-foreground sm:p-8 2xl:p-12">
       <svg
         viewBox="0 0 520 300"
         role="img"

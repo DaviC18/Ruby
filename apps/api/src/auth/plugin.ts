@@ -65,6 +65,20 @@ async function sendWebResponse(
 }
 
 /**
+ * Paths that never carry an owner's session: Better Auth handles its own,
+ * health checks are anonymous and Meta's webhooks are signed, not logged in.
+ * Skipping them saves a session query per request.
+ */
+function skipsSessionLookup(url: string): boolean {
+	const path = url.split("?", 1)[0] ?? url;
+	return (
+		path === "/health" ||
+		path.startsWith("/auth/") ||
+		path.startsWith("/webhooks/")
+	);
+}
+
+/**
  * Mounts Better Auth under /auth/* and resolves `request.session` for every
  * other route. The decorators and the onRequest hook live on the root instance
  * so they reach all routes; the /auth/* route sits in its own encapsulated
@@ -79,7 +93,7 @@ export async function registerAuth(
 	app.decorateRequest("session", null);
 
 	app.addHook("onRequest", async (request, reply) => {
-		if (request.url.startsWith("/auth/")) return;
+		if (skipsSessionLookup(request.url)) return;
 		// returnHeaders: getSession may extend the session (after updateAge) and
 		// emit a fresh session cookie; forward it so the browser cookie's
 		// lifetime follows the DB expiry.

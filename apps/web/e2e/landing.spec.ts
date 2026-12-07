@@ -81,3 +81,26 @@ test("imagem de compartilhamento é pública", async ({ request }) => {
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("image/png");
 });
+
+test("barra do celular leva às seções e ao cadastro", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.goto("/");
+  const bar = page.getByRole("navigation", { name: "Navegação rápida" });
+  await expect(bar).toBeVisible();
+  await bar.getByRole("link", { name: "Planos" }).click();
+  await expect(page).toHaveURL(/#planos$/);
+  await expect(bar.getByRole("link", { name: "Planos" })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await bar.getByRole("link", { name: "Criar conta grátis" }).click();
+  await expect(page).toHaveURL(/\/cadastro$/);
+});
+
+test("barra do celular some no desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("navigation", { name: "Navegação rápida" }),
+  ).toBeHidden();
+});

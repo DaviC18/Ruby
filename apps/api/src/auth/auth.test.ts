@@ -322,3 +322,26 @@ describe("Google account linking (Review Focus #2)", () => {
 		expect(await countRows()).toEqual({ users: 1, accounts: 1 });
 	});
 });
+
+describe("session lookup scope", () => {
+	// Health checks and Meta's webhooks never carry an owner's session, so the
+	// app-wide hook must not spend a session query on them.
+	it("does not look up a session for /health", async () => {
+		const getSession = vi.spyOn(app.auth.api, "getSession");
+		const res = await app.inject({ method: "GET", url: "/health" });
+		expect(res.statusCode).toBe(200);
+		expect(getSession).not.toHaveBeenCalled();
+	});
+
+	it("does not look up a session for /webhooks/*", async () => {
+		const getSession = vi.spyOn(app.auth.api, "getSession");
+		await app.inject({ method: "POST", url: "/webhooks/whatsapp" });
+		expect(getSession).not.toHaveBeenCalled();
+	});
+
+	it("still looks up the session for /v1/*", async () => {
+		const getSession = vi.spyOn(app.auth.api, "getSession");
+		await app.inject({ method: "GET", url: "/v1/me" });
+		expect(getSession).toHaveBeenCalledTimes(1);
+	});
+});
