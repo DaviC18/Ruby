@@ -15,7 +15,8 @@ export function PanelPreview() {
       <div
         inert
         aria-hidden="true"
-        className="overflow-hidden rounded-2xl border border-board-line bg-sidebar shadow-2xl shadow-black/50"
+        data-reveal="frame"
+        className="overflow-hidden rounded-2xl border border-board-line bg-sidebar"
       >
         <div className="flex items-center gap-2 border-b border-board-line px-4 py-3">
           <span className="size-2.5 rounded-full bg-board-line" />

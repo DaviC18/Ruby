@@ -7,10 +7,14 @@
 - Todo plano de fase traz esta regra em "Global Constraints", e o último step de cada task é **"Entregar sem commit"**, com a mensagem sugerida. O agente para e aguarda o Davi confirmar o commit antes da próxima task.
 - **Fim de fase:** a última task de cada plano termina com a verificação completa, sem commit. O agente para, entrega o resumo da fase e as mensagens sugeridas, e aguarda o Davi commitar e revisar. Só depois o plano da fase seguinte é escrito.
 
+## Execução com subagentes (vale da Fase 2 em diante) [decisão do Davi, 2026-12-07]
+- Todo plano de fase é executado com `superpowers:subagent-driven-development`, com as adaptações da spec, seção 9.4: um implementador e um revisor por task, nenhum subagente commita, portão por task até o Davi commitar, pacote de revisão a partir do working tree, um implementador por vez, modelo explícito em cada despacho, sem worktree.
+- Todo plano novo traz no cabeçalho a linha de execução com subagentes e, em "Global Constraints", a referência à seção 9.4.
+
 | # | Plano | Entrega testável | Depende de | Status |
 |---|---|---|---|---|
 | 1 | `fase-1-fundacao-auth` | Monorepo, Postgres, API Fastify, Better Auth, tenants isolados, painel com login, onboarding, horários e serviços | — | **Concluída** (Tasks 1–11 ok; aguardando commit e revisão do Davi) |
-| 2 | `fase-2-whatsapp` | Embedded Signup (coexistência), webhook assinado, fila pg-boss (`inbound.process`, `outbound.send`), contatos, conversas e histórico no painel, resposta manual dentro da janela de 24h; **landing page pública no `/`** (sem sessão vê a landing, com sessão vai para `/inicio`) | 1 | **Em execução** (`2026-12-04-ruby-fase-2-whatsapp.md`; Task 1 verificada, aguardando commit) |
+| 2 | `fase-2-whatsapp` | Embedded Signup (coexistência), webhook assinado, fila pg-boss (`inbound.process`, `outbound.send`), contatos, conversas e histórico no painel, resposta manual dentro da janela de 24h; **landing page pública no `/`** (sem sessão vê a landing, com sessão vai para `/inicio`) | 1 | **Em execução** (`2026-12-04-ruby-fase-2-whatsapp.md`; Tasks 1–2 verificadas; da Task 3 em diante, execução com subagentes) |
 | 3 | `fase-3-menu-guiado` | Editor de menu no painel com pré-visualização; máquina de estados por conversa (expiração 30 min); opções agendar/remarcar/atendente/resposta fixa; pausa do bot; echoes da coexistência | 2 | A escrever |
 | 4 | `fase-4-agendamento` | Agenda interna do Ruby (tabela `appointment` como fonte da verdade, sem Google); disponibilidade = horários − agendamentos do Ruby − antecedência 2h; fluxo agendar/remarcar/cancelar ponta a ponta pelo WhatsApp; tela de Agendamentos | 3 | A escrever |
 | 5 | `fase-5-automacoes` | Templates da Meta, confirmação imediata, lembrete, pós-atendimento, resumo do dia, avisos ao dono, idempotência e cancelamento/reagendamento de jobs. Sem dependência do Google (`{link_meet}` e confirmação de eventos criados no Calendar ficam para a Fase 6) | 4 | A escrever |
@@ -18,7 +22,7 @@
 | 7 | `fase-7-planos-cobranca` | Contagem de atendimentos (janela 24h, ciclo mensal), avisos 80%/100%, bloqueio ao atingir limite, Stripe Checkout + Portal + webhooks, `BillingProvider` | 2 | A escrever |
 | 8 | `fase-8-disparos` | Disparo para lista (planilha/tag), limite por plano, opt-out | 5, 6, 7 | A escrever |
 | 9 | `fase-9-painel-admin` | Notificações, tela Clientes, admin interno (`platform_admin`), exclusão/exportação de dados (LGPD) | 7 | A escrever |
-| 10 | `fase-10-lancamento` Polimento final da landing (GSAP, conteúdo de lançamento; revisar os textos no presente da prévia e os nomes de negócios de exemplo, decisão do Davi em 2026-12-07; regras de layout da Taste deixadas de fora na Fase 2), polimento (Impeccable `/polish`, `/audit`), acessibilidade, E2E completos, deploy, checklist de verificação Meta/Google | todas | A escrever |
+| 10 | `fase-10-lancamento` Polimento final da landing (GSAP, conteúdo de lançamento; revisar os textos no presente da prévia e os nomes de negócios de exemplo, decisão do Davi em 2026-12-07; regras de layout da Taste deixadas de fora na Fase 2); pedra rubi em 3D (three.js) no hero ou na chamada final, carregada depois da página, só no desktop, pausada fora da tela, imagem estática no celular e com movimento reduzido; animações GSAP restantes (painel, Para quem). Só GSAP para animação, sem Motion [decisões do Davi, 2026-12-07], polimento (Impeccable `/polish`, `/audit`), acessibilidade, E2E completos, deploy, checklist de verificação Meta/Google | todas | A escrever |
 | — | Mobile | Framework a definir pelo Davi após o web | 10 | Futuro |
 | — | IA | Texto livre substituindo o menu, plano superior | 10 | Futuro |
 

@@ -188,6 +188,11 @@
   animation: flow-pulse 2.8s linear 4;
 }
 
+/* While "Como funciona" is pinned, the lit lines keep pulsing. */
+.flow-pulse-live {
+  animation-iteration-count: infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-call-advance,
   .animate-call-lamp,

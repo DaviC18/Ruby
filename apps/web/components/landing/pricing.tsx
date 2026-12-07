@@ -21,32 +21,37 @@ export function Pricing() {
       title="Planos e preços"
       lead="Um atendimento é a conversa com um cliente dentro de 24 horas, com quantas mensagens forem. A contagem recomeça a cada mês."
     >
-      <ul className="grid gap-4 lg:grid-cols-3 2xl:gap-6">
+      <ul className="grid gap-12 lg:grid-cols-3 lg:gap-8 2xl:gap-12">
         {ORDER.map((id) => {
           const plan = PLANS[id];
           // Paid plans open with billing (roadmap phase 7).
           const open = id === "free";
           return (
-            <li
-              key={id}
-              className={cn(
-                "flex flex-col rounded-xl border bg-card p-6 sm:p-8",
-                open && "border-primary/60",
-              )}
-            >
-              <div className="flex items-center justify-between gap-3">
+            // Ruled columns, as the panel's sections: the open plan's rule is
+            // ruby because it is the one the visitor can act on today.
+            <li key={id} className="flex flex-col">
+              <div
+                className={cn(
+                  "flex items-center justify-between gap-3 border-b-2 pb-3",
+                  open ? "border-primary" : "border-foreground/70",
+                )}
+              >
                 <h3 className="text-lg font-semibold tracking-tight">
                   {plan.name}
                 </h3>
                 {!open && <Badge variant="outline">Em breve</Badge>}
               </div>
               <p className="mt-6 flex items-baseline gap-1.5">
-                <span className="text-4xl font-semibold tracking-tight tabular-nums">
+                <span
+                  className="text-4xl font-semibold tracking-tight tabular-nums"
+                  data-count={plan.priceBrlCents / 100}
+                  data-count-prefix="R$ "
+                >
                   {price(plan.priceBrlCents)}
                 </span>
                 <span className="text-sm text-muted-foreground">por mês</span>
               </p>
-              <ul className="mt-6 grid gap-3 text-sm">
+              <ul className="mt-6 grid gap-3 border-t pt-6 text-sm">
                 <Feature>
                   <span className="tabular-nums">
                     {count.format(plan.attendancesPerMonth)}

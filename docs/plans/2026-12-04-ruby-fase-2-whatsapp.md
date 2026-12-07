@@ -1,6 +1,6 @@
 # Ruby — Fase 2: WhatsApp — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task, **com as adaptações da spec, seção 9.4** (nenhum subagente commita; parar após cada task até o Davi commitar; pacote de revisão a partir do working tree; sem worktree). `superpowers:executing-plans` só se o Davi pedir execução sem subagentes. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** O dono conecta o número dele pelo Embedded Signup da Meta (com coexistência), o Ruby recebe as mensagens dos clientes por webhook assinado, guarda contatos, conversas e histórico, mostra tudo no painel e deixa o dono responder manualmente dentro da janela de 24h. Além disso, o `/` passa a ser a landing page pública do Ruby (visitante sem sessão a vê; dono com sessão vai direto para `/inicio`), com o conteúdo refletindo só o que já está entregue.
 
@@ -16,6 +16,7 @@
 
 - **Commits são feitos pelo Davi.** Nenhum agente roda `git add`, `git commit`, `git push` ou altera branches. Cada task termina com as mudanças no working tree; o agente para até o Davi confirmar o commit.
 - Trabalhar direto na branch atual, sem worktree.
+- **Execução com subagentes** (spec 9.4): a sessão principal só coordena; cada task tem um implementador e um revisor (modelo explícito no despacho). Modelos sugeridos: `sonnet` nas Tasks 3, 5, 6, 8, 9, 11, 12 e 13; `opus` nas Tasks 4 (token e Graph API), 7 (assinatura do webhook) e 10 (envio idempotente) e na revisão final da fase. Um implementador por vez.
 - **npm**; Drizzle **1.0.0-rc.5** exato em todos os workspaces; relações só em `packages/db/src/schema/relations.ts` com `defineRelations()`.
 - Agenda **por negócio** (decisão do Davi, 2026-12-04): nenhuma tabela `professional` nesta fase nem nas seguintes.
 - WhatsApp **somente Cloud API oficial**, Ruby como Tech Provider com Embedded Signup e coexistência.
@@ -473,7 +474,7 @@ apps/web/
 
 - [ ] **Step 0: Atualizar a landing** (regra da landing, roadmap): passar para `available` só o que esta fase entregou e o E2E cobre (conexão do WhatsApp com coexistência; conversas e resposta manual pelo painel); revisar FAQ e textos afetados; ajustar o E2E de `landing.spec.ts` se um card mudou de selo.
 - [ ] **Step 1:** Rodar a sequência do CI localmente (`superpowers:verification-before-completion`): Biome, typecheck, `npm test --workspaces --if-present`, Playwright → tudo verde.
-- [ ] **Step 2:** `superpowers:requesting-code-review` da fase inteira; corrigir Críticos e Importantes.
+- [ ] **Step 2:** `superpowers:requesting-code-review` da fase inteira por um subagente `opus` (diff desde o commit de início da fase até o working tree, spec 9.4 item 11); Críticos e Importantes corrigidos por um implementador e revisados de novo.
 - [ ] **Step 3: Entregar sem commit** — `chore: phase 2 ci and docs`. Parar e aguardar o Davi commitar e revisar antes do plano da Fase 3.
 
 ---

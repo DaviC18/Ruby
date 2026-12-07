@@ -32,7 +32,7 @@ export function MobileNav() {
       aria-label="Navegação rápida"
       className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-center justify-center gap-2 px-3 lg:hidden"
     >
-      <ul className="flex h-14 max-w-md flex-1 items-center justify-around rounded-full border border-border bg-background/70 px-2 shadow-xl shadow-black/50 backdrop-blur-xl">
+      <ul className="flex h-14 max-w-md flex-1 items-center justify-around rounded-full border border-input bg-sidebar px-2">
         {SECTIONS.map(({ id, label, icon: Icon }) => {
           const isActive = active === id;
           return (
@@ -44,7 +44,7 @@ export function MobileNav() {
                 className={cn(
                   "grid size-11 place-items-center rounded-full transition-colors",
                   isActive
-                    ? "bg-primary/20 text-link"
+                    ? "bg-accent text-link"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -66,7 +66,7 @@ export function MobileNav() {
       <Link
         href="/cadastro"
         aria-label="Criar conta grátis"
-        className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-black/50 transition-colors hover:bg-primary/85 active:translate-y-px"
+        className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/85 active:translate-y-px"
       >
         <UserPlus className="size-6" strokeWidth={2} aria-hidden="true" />
       </Link>

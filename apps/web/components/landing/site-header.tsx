@@ -15,9 +15,15 @@ const LINKS = [
 // the floating bottom bar (mobile-nav.tsx).
 export function SiteHeader() {
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur">
-      <div className={`${wrap} flex h-16 items-center justify-center lg:justify-between gap-6`}>
-        <Link href="/" aria-label="Ruby, início" className="flex min-h-11 items-center gap-2.5">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-sidebar-border bg-sidebar">
+      <div
+        className={`${wrap} flex h-16 items-center justify-center lg:justify-between gap-6`}
+      >
+        <Link
+          href="/"
+          aria-label="Ruby, início"
+          className="flex min-h-11 items-center gap-2.5"
+        >
           <Image
             src="/ruby-mark.png"
             alt=""
@@ -51,14 +57,17 @@ export function SiteHeader() {
             href="/entrar"
             className={cn(
               buttonVariants({ variant: "ghost", size: "lg" }),
-              "h-10 rounded-full px-4"
+              "h-10 rounded-full px-4",
             )}
           >
             Entrar
           </Link>
           <Link
             href="/cadastro"
-            className={cn(buttonVariants({ size: "lg" }), "h-10 rounded-full px-4")}
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "h-10 rounded-full px-4",
+            )}
           >
             Criar conta grátis
           </Link>

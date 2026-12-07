@@ -62,7 +62,7 @@ export function ChatLoop({
     <div
       ref={scope}
       onPointerEnter={restart}
-      className="relative overflow-hidden rounded-xl border border-board-line bg-board text-board-foreground shadow-2xl shadow-black/60"
+      className="relative overflow-hidden rounded-xl border border-board-line bg-board text-board-foreground"
     >
       <ChatHeader business={business} />
       <ol className="flex flex-col gap-3 p-4 pb-12">

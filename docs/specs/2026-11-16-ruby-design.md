@@ -284,10 +284,10 @@ O Mariana-Core (`github.com/DaviC18/Mariana-Core`, `apps/api`) usa o mesmo stack
 ## 9. Diretrizes para agentes (Claude Code)
 
 ### 9.1 Processo — Superpowers
-- `writing-plans` → plano; `subagent-driven-development` ou `executing-plans` → execução
+- `writing-plans` → plano; **`subagent-driven-development` → execução** (padrão do projeto, com as adaptações de 9.4). `executing-plans` só se o Davi pedir execução sem subagentes.
 - `test-driven-development` obrigatório no back-end crítico: webhooks, máquina de estados, disponibilidade, contagem de atendimentos, automações/pg-boss, cobrança
 - `systematic-debugging` em qualquer bug; `requesting-code-review` ao fim de cada fase; `verification-before-completion` antes de dizer "pronto"
-- `using-git-worktrees` para cada fase
+- Sem worktree: trabalho direto na branch atual [decisão do Davi]. `using-git-worktrees` e `finishing-a-development-branch` não são usados.
 
 ### 9.2 Skills de tecnologia
 | Área | Skill | Instalação |
@@ -309,6 +309,21 @@ Regras: **Impeccable no painel; Taste só na landing** (evitar regras conflitant
 - Idioma da interface: **português (pt-BR)**; código e nomes técnicos em inglês.
 - Biome sem erros; `tsc --noEmit` sem erros; testes passando antes de cada commit.
 - Commits pequenos e convencionais (`feat:`, `fix:`, `chore:`...).
+
+### 9.4 Execução com subagentes [decisão do Davi, 2026-12-07]
+A sessão principal do Claude Code é o **controlador**: lê o plano, despacha subagentes e cuida do ledger. Ela não implementa tasks. A skill `subagent-driven-development` vale com estas adaptações, que têm prioridade sobre o texto da skill:
+
+1. **Por task:** um subagente implementador novo (Agent tool), depois um subagente revisor da task (conformidade com o plano/spec + qualidade). Achado Crítico ou Importante volta para o mesmo implementador (fix loop da skill) e passa por nova revisão.
+2. **Nenhum subagente commita.** Nem `git add`, `git commit`, `git stash`, `git checkout`, `git reset` ou troca de branch, nem `git add -N`. O implementador entrega as mudanças no working tree. Essa regra vai escrita em todo prompt de despacho.
+3. **Portão por task (substitui a "execução contínua" da skill):** revisão limpa → o controlador roda a verificação da task, marca a task no plano, entrega resumo + mensagem de commit sugerida e **para**. A próxima task só começa depois que o Davi confirmar o commit.
+4. **Pacote de revisão sem commits:** antes de despachar o implementador, o working tree precisa estar limpo (fora `.superpowers/`, que é ignorado). Se não estiver, o controlador para e pede o commit ao Davi. BASE = `HEAD`. O pacote é um arquivo em `.superpowers/sdd/<plano>/review-task-<N>.diff` com `git status --porcelain`, `git diff --stat HEAD`, `git diff -U10 HEAD` e, para cada arquivo novo (`git ls-files --others --exclude-standard`), `git diff --no-index -U10 /dev/null <arquivo>`. O script `review-package` da skill não serve aqui, porque exige um intervalo de commits.
+5. **Um implementador por vez.** Nunca dois em paralelo: dividem o working tree e o banco `ruby_test`. Revisores e investigadores somente leitura podem rodar em paralelo.
+6. **Subagentes seguem o `CLAUDE.md`:** sem dev server em segundo plano (servidor de teste é derrubado pelo PID que o subiu), testes sem rede, só o banco `ruby_test`.
+7. **Modelo sempre explícito no despacho:** `haiku` para task com o código completo no plano em 1–2 arquivos; `sonnet` para task de integração e para revisores de task; `opus` para task de segurança ou concorrência (webhook, idempotência, criptografia, cobrança) e para a revisão final da fase.
+8. **Skills no despacho:** o controlador diz ao subagente quais skills usar (TDD no back-end crítico, `impeccable` no painel, `design-taste-frontend` na landing, `supabase-postgres-best-practices` no schema, etc.), conforme 9.2 e o plano.
+9. **Ledger:** `.superpowers/sdd/<plano>/progress.md` (já no `.gitignore`), criado pelo script `sdd-workspace` da skill. Depois de compactação de contexto, valem o ledger, o plano e o `git log`, nunca a memória da conversa.
+10. **Decisões:** ambiguidade técnica que o plano e a spec não resolvem, o controlador decide e registra no ledger (`Ruling: ...`). O que muda escopo, produto ou custo vai para o Davi no portão da task.
+11. **Fim de fase:** revisão da fase inteira (`requesting-code-review`) por um subagente `opus`, com o diff desde o commit de início da fase até o working tree. Achados Críticos e Importantes são corrigidos por um implementador e revisados de novo. Depois, verificação completa (CI do README) e entrega sem commit.
 
 ## 10. Fases de entrega [escolha do Claude]
 A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md`. Resumo: (1) fundação + auth + tenants + horários/serviços → (2) WhatsApp + landing pública → (3) menu guiado → (4) agendamento ponta a ponta com agenda interna → (5) automações → (6) Google (Calendar, Meet, Planilhas) → (7) planos e Stripe → (8) disparos → (9) painel completo e admin → (10) polimento final da landing, do painel e lançamento. A landing é atualizada ao fim de cada fase (6.8) → depois: mobile e IA.

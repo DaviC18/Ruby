@@ -10,7 +10,10 @@ export function SiteFooter() {
   return (
     <footer className="border-t bg-sidebar pb-20 lg:pb-0">
       <div className={`${wrap} py-16 sm:py-24 lg:py-32`}>
-        <p className="max-w-4xl text-4xl leading-[1.05] font-medium tracking-tight text-balance sm:text-6xl 2xl:max-w-6xl 2xl:text-7xl">
+        <p
+          data-reveal="words"
+          className="max-w-4xl text-4xl leading-[1.05] font-medium tracking-tight sm:text-6xl 2xl:max-w-6xl 2xl:text-7xl"
+        >
           Comece pelo plano Free, com{" "}
           <span className="font-mono tabular-nums">
             {PLANS.free.attendancesPerMonth}

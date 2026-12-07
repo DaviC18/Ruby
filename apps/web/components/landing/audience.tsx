@@ -32,7 +32,7 @@ export function AudiencePicker() {
                   className={cn(
                     "h-11 rounded-full border px-4 text-sm font-medium transition-colors",
                     selected
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "border-link/40 bg-accent text-link"
                       : "border-input text-foreground hover:bg-muted",
                   )}
                 >
@@ -49,6 +49,7 @@ export function AudiencePicker() {
       </div>
       <div
         id="para-quem-conversa"
+        data-reveal-group=""
         className="overflow-hidden rounded-2xl border border-board-line bg-board text-board-foreground lg:col-span-6 lg:col-start-7"
       >
         <p className="sr-only" aria-live="polite">
@@ -60,6 +61,7 @@ export function AudiencePicker() {
             <ChatBubble
               key={`${message.from}-${message.text}`}
               message={message}
+              data-reveal-item=""
               className="animate-call-advance"
             />
           ))}

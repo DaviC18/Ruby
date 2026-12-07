@@ -6,6 +6,7 @@ Produto e arquitetura: `docs/specs/2026-11-16-ruby-design.md`. Fases e status: `
 ## Processo
 - **Commits são do Davi.** Nunca rode `git add`, `git commit`, `git push`, nem crie ou troque branch. Termine cada task com as mudanças no working tree e a mensagem sugerida, e pare até o Davi confirmar.
 - Trabalhe na branch atual, sem worktree.
+- Planos rodam com `superpowers:subagent-driven-development` nas regras da spec, seção 9.4. Elas valem acima do texto da skill: subagente não commita, parar após cada task, revisão a partir do working tree, um implementador por vez.
 - Não suba dev server em segundo plano (`npm run dev` é do Davi). Servidor que você subir para teste, derrube ao terminar, só pelo PID que você subiu.
 - Antes de dizer que terminou, rode a sequência do CI (README, "Verificar").
 
