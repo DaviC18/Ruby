@@ -21,8 +21,13 @@ const BLOCKED = new Set([
   "stash",
   "switch",
   "tag",
+  "update-index",
+  "update-ref",
   "worktree",
 ]);
+
+// Words that run the next word as a command: `sudo git push`, `xargs git add`.
+const WRAPPERS = new Set(["sudo", "env", "command", "exec", "nohup", "time", "xargs"]);
 
 // `git branch` only lists unless it gets a name or a write flag.
 const BRANCH_READ_FLAGS = new Set([
@@ -50,8 +55,19 @@ function findViolation(command) {
   const segments = command.split(/&&|\|\||[;|\n]|\$\(|`/);
   for (const segment of segments) {
     const tokens = segment.trim().split(/\s+/).filter(Boolean);
-    const gitIndex = tokens.findIndex((t) => t === "git" || t.endsWith("/git"));
-    if (gitIndex === -1) continue;
+    // Only git in command position counts, so text that merely mentions
+    // "git add" (an echo, a heredoc, a grep pattern) passes. Leading
+    // VAR=value assignments and wrapper commands are skipped.
+    let gitIndex = 0;
+    while (
+      gitIndex < tokens.length &&
+      (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[gitIndex]) ||
+        WRAPPERS.has(tokens[gitIndex]))
+    ) {
+      gitIndex++;
+    }
+    const head = tokens[gitIndex];
+    if (!head || (head !== "git" && !head.endsWith("/git"))) continue;
 
     let i = gitIndex + 1;
     while (i < tokens.length && tokens[i].startsWith("-")) {
@@ -61,6 +77,13 @@ function findViolation(command) {
     if (!sub) continue;
 
     if (BLOCKED.has(sub)) return `git ${sub}`;
+    // `git apply` only touches the working tree unless told to write the index.
+    if (sub === "apply") {
+      const args = tokens.slice(i + 1);
+      if (args.includes("--index") || args.includes("--cached")) {
+        return "git apply (index)";
+      }
+    }
     if (sub === "branch") {
       const args = tokens.slice(i + 1);
       if (args.some((a) => !BRANCH_READ_FLAGS.has(a))) return "git branch (write)";

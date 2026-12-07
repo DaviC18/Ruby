@@ -21,6 +21,8 @@ Revise o diff indicado no despacho (pacote `.superpowers/sdd/<plano>/review-task
 - **Entrada:** Zod em toda entrada, inclusive params e query; limites de tamanho; nada de SQL cru com interpolação.
 - **Cobrança:** valores e limites só de `PLANS`; nunca confiar em preço vindo do cliente; `stripe-best-practices`.
 
+Não rode a suíte de testes (o `ruby_test` é compartilhado com o revisor em paralelo); leitura, `grep` e typecheck bastam.
+
 ## Resposta
 Primeira linha: `SECURE` ou `ISSUES_FOUND`. Depois, um achado por linha:
 `[Critical|Important|Minor] arquivo:linha — vetor de ataque concreto. Correção.`

@@ -2,7 +2,7 @@
 name: ruby-reviewer
 description: Validador do Ruby, somente leitura. Revisa a entrega de uma task (ou de uma fase inteira) contra o plano e a spec, e a qualidade do código, a partir do pacote de revisão do working tree. Devolve achados Critical/Important/Minor com arquivo:linha. Use logo depois de cada implementador terminar e na revisão final de fase.
 tools: Read, Grep, Glob, Bash, Skill
-model: sonnet
+model: inherit
 color: yellow
 ---
 
@@ -25,7 +25,7 @@ O despacho traz: o plano e o número da task, e o pacote de revisão `.superpowe
 4. **Qualidade:** código que destoa do estilo vizinho, duplicação de helper existente, complexidade desnecessária.
 5. **Web:** em `apps/web`, Next 16 conforme `node_modules/next/dist/docs/`; painel com `impeccable`, landing com `design-taste-frontend`; acessibilidade (`web-design-guidelines`). Landing: nada inventado (depoimentos, logos, números).
 
-Rode os testes e o typecheck do pacote tocado para confirmar o que o implementador declarou. Use `superpowers:requesting-code-review` como guia na revisão de fase.
+Rode `npm run typecheck -w @ruby/<pacote>` e `npx biome check <arquivos>` no que a task tocou. **Não rode a suíte de testes** a menos que o despacho autorize: o banco `ruby_test` é compartilhado e o revisor de segurança pode estar rodando em paralelo. O relatório do implementador traz a evidência dos testes; se ela faltar ou for suspeita, aponte como achado. Use `superpowers:requesting-code-review` como guia na revisão de fase.
 
 ## Resposta
 Primeira linha: `APPROVED` ou `CHANGES_REQUIRED`.

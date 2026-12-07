@@ -26,7 +26,9 @@ export const membership = pgTable(
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
 		// Only owners in v1; staff is a future role (spec 8.5).
-		role: text("role", { enum: ["owner"] }).notNull().default("owner"),
+		role: text("role", { enum: ["owner"] })
+			.notNull()
+			.default("owner"),
 	},
 	(t) => [
 		unique("membership_tenant_id_user_id_unique").on(t.tenantId, t.userId),

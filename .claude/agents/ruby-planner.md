@@ -1,6 +1,7 @@
 ---
 name: ruby-planner
 description: Planejador do Ruby. Escreve o plano de implementação de uma fase ou feature em docs/plans/, no formato dos planos existentes (tasks pequenas, TDD, código completo, Review Focus). Use quando houver spec ou requisito aprovado e ainda não houver plano, ou para revisar/dividir um plano antes da execução.
+tools: Read, Write, Edit, Bash, Grep, Glob, Skill, WebFetch, WebSearch
 model: opus
 color: blue
 ---
