@@ -11,7 +11,16 @@ const VALID_ENV = {
 	BETTER_AUTH_SECRET: "x".repeat(32),
 	GOOGLE_CLIENT_ID: "google-id",
 	GOOGLE_CLIENT_SECRET: "google-secret",
+	TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
 	NODE_ENV: "test",
+};
+
+const PRODUCTION_ENV = {
+	...VALID_ENV,
+	NODE_ENV: "production",
+	META_APP_ID: "meta-app-id",
+	META_APP_SECRET: "meta-app-secret",
+	WHATSAPP_WEBHOOK_VERIFY_TOKEN: "verify-token",
 };
 
 describe("loadEnv", () => {
@@ -52,6 +61,52 @@ describe("loadEnv", () => {
 				GOOGLE_CLIENT_SECRET: undefined,
 			}),
 		).toThrow(/GOOGLE_CLIENT_SECRET/);
+	});
+
+	it("throws when TOKEN_ENCRYPTION_KEY is missing", () => {
+		const { TOKEN_ENCRYPTION_KEY: _omit, ...rest } = VALID_ENV;
+		expect(() => loadEnv(rest)).toThrow(/TOKEN_ENCRYPTION_KEY/);
+	});
+
+	it("throws when TOKEN_ENCRYPTION_KEY does not decode to 32 bytes", () => {
+		expect(() =>
+			loadEnv({
+				...VALID_ENV,
+				TOKEN_ENCRYPTION_KEY: Buffer.alloc(16, 1).toString("base64"),
+			}),
+		).toThrow(/TOKEN_ENCRYPTION_KEY/);
+	});
+
+	it("defaults the Meta/WhatsApp settings outside production", () => {
+		const env = loadEnv(VALID_ENV);
+		expect(env.META_APP_SECRET).toBe("");
+		expect(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN).toBe("");
+		expect(env.META_GRAPH_API_VERSION).toBe("v24.0");
+		expect(env.META_GRAPH_BASE_URL).toBe("https://graph.facebook.com");
+		expect(env.WHATSAPP_SEND_TIMEOUT_MS).toBe(10000);
+		expect(env.WHATSAPP_MANUAL_CONNECT).toBe(false);
+	});
+
+	it("accepts a complete production environment", () => {
+		expect(loadEnv(PRODUCTION_ENV).META_APP_ID).toBe("meta-app-id");
+	});
+
+	it("requires the Meta credentials when NODE_ENV=production", () => {
+		expect(() =>
+			loadEnv({ ...PRODUCTION_ENV, META_APP_SECRET: undefined }),
+		).toThrow(/META_APP_SECRET/);
+		expect(() => loadEnv({ ...PRODUCTION_ENV, META_APP_ID: "" })).toThrow(
+			/META_APP_ID/,
+		);
+		expect(() =>
+			loadEnv({ ...PRODUCTION_ENV, WHATSAPP_WEBHOOK_VERIFY_TOKEN: "" }),
+		).toThrow(/WHATSAPP_WEBHOOK_VERIFY_TOKEN/);
+	});
+
+	it("forbids WHATSAPP_MANUAL_CONNECT when NODE_ENV=production", () => {
+		expect(() =>
+			loadEnv({ ...PRODUCTION_ENV, WHATSAPP_MANUAL_CONNECT: "true" }),
+		).toThrow(/WHATSAPP_MANUAL_CONNECT/);
 	});
 });
 

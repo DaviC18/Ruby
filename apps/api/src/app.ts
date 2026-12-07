@@ -7,6 +7,7 @@ import { ZodError } from "zod";
 import { createAuth } from "./auth/auth";
 import { registerAuth, requireAuth } from "./auth/plugin";
 import type { Env } from "./env";
+import { redactSensitiveQuery } from "./lib/redact";
 import { businessHoursRoutes } from "./modules/business-hours/routes";
 import { serviceRoutes } from "./modules/services/routes";
 import { tenantRoutes } from "./modules/tenants/routes";
@@ -18,11 +19,48 @@ declare module "fastify" {
 	}
 }
 
-export type AppDeps = { db: Db; env: Env };
+export type AppDeps = {
+	db: Db;
+	env: Env;
+	/** Test-only log destination; enables logging even when NODE_ENV=test. */
+	logStream?: { write(msg: string): void };
+};
 
-export async function buildApp({ db, env }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({
+	db,
+	env,
+	logStream,
+}: AppDeps): Promise<FastifyInstance> {
 	const app = Fastify({
-		logger: env.NODE_ENV === "test" ? false : { level: "info" },
+		logger:
+			env.NODE_ENV === "test" && !logStream
+				? false
+				: {
+						level: "info",
+						...(logStream ? { stream: logStream } : {}),
+						hooks: {
+							// Text messages also carry the raw URL, e.g. Fastify's
+							// "Route GET:/x?... not found", which bypasses serializers.req.
+							logMethod(args, method) {
+								method.apply(
+									this,
+									args.map((arg) =>
+										typeof arg === "string" ? redactSensitiveQuery(arg) : arg,
+									) as Parameters<typeof method>,
+								);
+							},
+						},
+						serializers: {
+							// Webhook verify tokens and OAuth codes travel in the query string.
+							req: (request) => ({
+								method: request.method,
+								url: redactSensitiveQuery(request.url),
+								host: request.host,
+								remoteAddress: request.ip,
+								remotePort: request.socket?.remotePort,
+							}),
+						},
+					},
 		trustProxy: env.TRUST_PROXY,
 	});
 

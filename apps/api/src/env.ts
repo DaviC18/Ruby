@@ -18,13 +18,36 @@ const envSchema = z
 		// and api.<domain>). Empty keeps the session cookie host-only, which is
 		// what localhost needs.
 		COOKIE_DOMAIN: z.string().default(""),
+		// Meta (WhatsApp Cloud API). The empty defaults only let the API boot
+		// without Meta outside production; with META_APP_SECRET or
+		// WHATSAPP_WEBHOOK_VERIFY_TOKEN empty the webhook stays off.
+		META_APP_ID: z.string().default(""),
+		META_APP_SECRET: z.string().default(""),
+		META_GRAPH_API_VERSION: z.string().default("v24.0"),
+		META_GRAPH_BASE_URL: z.url().default("https://graph.facebook.com"),
+		WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().default(""),
+		WHATSAPP_SEND_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+		// Development shortcut to connect a number by hand; forbidden in production.
+		WHATSAPP_MANUAL_CONNECT: z.stringbool().default(false),
+		// AES-256-GCM key for secrets stored in the database (base64 of 32 bytes).
+		TOKEN_ENCRYPTION_KEY: z
+			.string()
+			.refine((value) => Buffer.from(value, "base64").length === 32, {
+				message: "TOKEN_ENCRYPTION_KEY must be base64 that decodes to 32 bytes",
+			}),
 		NODE_ENV: z
 			.enum(["development", "test", "production"])
 			.default("development"),
 	})
 	.superRefine((env, ctx) => {
 		if (env.NODE_ENV !== "production") return;
-		for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] as const) {
+		for (const key of [
+			"GOOGLE_CLIENT_ID",
+			"GOOGLE_CLIENT_SECRET",
+			"META_APP_ID",
+			"META_APP_SECRET",
+			"WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+		] as const) {
 			if (!env[key]) {
 				ctx.addIssue({
 					code: "custom",
@@ -32,6 +55,14 @@ const envSchema = z
 					message: `${key} is required when NODE_ENV=production`,
 				});
 			}
+		}
+		if (env.WHATSAPP_MANUAL_CONNECT) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["WHATSAPP_MANUAL_CONNECT"],
+				message:
+					"WHATSAPP_MANUAL_CONNECT is forbidden when NODE_ENV=production",
+			});
 		}
 	});
 

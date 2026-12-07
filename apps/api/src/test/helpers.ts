@@ -35,6 +35,8 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
 		BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret!",
 		GOOGLE_CLIENT_ID: "test-google-client-id",
 		GOOGLE_CLIENT_SECRET: "test-google-client-secret",
+		// Fixed test key: base64 of 32 bytes.
+		TOKEN_ENCRYPTION_KEY: "dGVzdC10b2tlbi1lbmNyeXB0aW9uLWtleS0zMmJ5dGU=",
 		NODE_ENV: "test",
 		...overrides,
 	});

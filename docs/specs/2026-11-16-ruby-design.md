@@ -2,7 +2,7 @@
 
 **Data:** 2026-11-16
 **Autor:** Davi Curty (produto) · Claude (redação)
-**Status:** Em execução (Fase 1). Revisado em 2026-11-18: npm, versões fixadas, regras do Drizzle 1.0, reaproveitamento do Mariana-Core (8.7), questão da agenda (13). Revisado em 2026-12-04: agenda por negócio (13). Revisado em 2026-11-30: automação de mensagens antes dos utilitários do Google; agenda interna como fonte da verdade (6.2, 6.4, 10).
+**Status:** Em execução (Fase 1). Revisado em 2026-11-18: npm, versões fixadas, regras do Drizzle 1.0, reaproveitamento do Mariana-Core (8.7), questão da agenda (13). Revisado em 2026-12-04: agenda por negócio (13). Revisado em 2026-11-30: automação de mensagens antes dos utilitários do Google; agenda interna como fonte da verdade (6.2, 6.4, 10). Revisado em 2026-12-07: landing page pública antecipada para a Fase 2 e atualizada a cada fase (6.8, 10).
 
 > Legenda: itens marcados **[decisão do Davi]** foram definidos por ele. Itens marcados **[escolha do Claude]** foram propostos e aceitos em conversa ou são decisões menores tomadas na redação. Itens marcados **[a cargo do builder]** ficam livres para quem implementar.
 
@@ -141,6 +141,13 @@ Entra depois das automações (Fase 6) [decisão do Davi]. Ao conectar, os agend
 - Webhooks do Stripe atualizam `subscription` local (status, plano, período).
 - Inadimplência: período de tolerância (default 7 dias) → volta para Free.
 - Módulo de cobrança isolado (interface `BillingProvider`) para permitir Asaas/Pix depois. [escolha do Claude]
+
+### 6.8 Landing page (site público) [decisão do Davi, 2026-12-07]
+- O `/` é a **landing page do Ruby**, para donos de negócio acharem o Ruby na internet. Visitante **sem sessão** vê a landing; dono **com sessão** é levado direto ao painel (`/inicio`). O painel continua exigindo login.
+- Entra na **Fase 2** e é **atualizada a cada fase** (regra no roadmap): só aparece como "Disponível" o que já está entregue; o resto como "Em breve". Conteúdo numa fonte única (`apps/web/lib/landing-content.ts`); preços e limites sempre de `PLANS`.
+- Seções: proposta + "Criar conta grátis", como funciona, funcionalidades, para quem, planos, FAQ (API oficial e coexistência, custos da Meta pagos pelo dono, dados do dono). Sem depoimentos, logos ou números inventados.
+- Página estática (sem leitura de sessão na renderização; o redirect de quem tem sessão fica no `proxy.ts`), com metadados para busca e compartilhamento, `robots.txt` bloqueando o painel e `sitemap.xml`.
+- Visual com a skill Taste (`design-taste-frontend`) e a marca do painel (vermelho rubi, Chivo). GSAP completo e polimento final na Fase 10, sempre com `prefers-reduced-motion`.
 
 ## 7. Abordagens consideradas
 
@@ -287,7 +294,7 @@ O Mariana-Core (`github.com/DaviC18/Mariana-Core`, `apps/api`) usa o mesmo stack
 |---|---|---|
 | Descoberta | find-skills | `npx skills add vercel-labs/skills --skill find-skills` |
 | Design do painel | impeccable | `npx skills add pbakaus/impeccable` |
-| Landing page | taste-skill | `npx skills add Leonxlnx/taste-skill` |
+| Landing page | taste-skill (instalada como `design-taste-frontend`) | `npx skills add Leonxlnx/taste-skill` |
 | Animação | gsap-skills (gsap-react) | `npx skills add https://github.com/greensock/gsap-skills` |
 | React/Next | vercel-react-best-practices, vercel-composition-patterns, web-design-guidelines | `npx skills add vercel-labs/agent-skills` |
 | Next.js | next-best-practices | `npx skills add vercel-labs/vercel-skills --skill next-best-practices` |
@@ -304,7 +311,7 @@ Regras: **Impeccable no painel; Taste só na landing** (evitar regras conflitant
 - Commits pequenos e convencionais (`feat:`, `fix:`, `chore:`...).
 
 ## 10. Fases de entrega [escolha do Claude]
-A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md`. Resumo: (1) fundação + auth + tenants + horários/serviços → (2) WhatsApp → (3) menu guiado → (4) agendamento ponta a ponta com agenda interna → (5) automações → (6) Google (Calendar, Meet, Planilhas) → (7) planos e Stripe → (8) disparos → (9) painel completo e admin → (10) landing, polimento e lançamento → depois: mobile e IA.
+A ordem e o escopo de cada fase estão em `docs/plans/2026-11-16-ruby-roadmap.md`. Resumo: (1) fundação + auth + tenants + horários/serviços → (2) WhatsApp + landing pública → (3) menu guiado → (4) agendamento ponta a ponta com agenda interna → (5) automações → (6) Google (Calendar, Meet, Planilhas) → (7) planos e Stripe → (8) disparos → (9) painel completo e admin → (10) polimento final da landing, do painel e lançamento. A landing é atualizada ao fim de cada fase (6.8) → depois: mobile e IA.
 
 ## 11. Dependências externas (bloqueiam lançamento, não desenvolvimento)
 - Conta Meta Business verificada + cadastro como **Tech Provider** + app Meta com WhatsApp e Embedded Signup — **Davi**.
