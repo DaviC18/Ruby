@@ -188,7 +188,7 @@ apps/web/
 
 ---
 
-### Task 4: Cliente da Cloud API e chamadas do Embedded Signup
+### Task 4: Cliente da Cloud API e chamadas do Embedded Signup ✅ (revisada em 2026-12-07)
 
 **Files:**
 - Create: `apps/api/src/integrations/whatsapp/{errors,client,graph}.ts` e `client.test.ts`, `graph.test.ts`
@@ -204,13 +204,13 @@ apps/web/
     - `getPhoneNumber(cfg, { phoneNumberId, accessToken }): Promise<{ displayPhoneNumber: string; verifiedName: string | null }>` → `GET /{phoneNumberId}?fields=display_phone_number,verified_name`.
     - Falha HTTP em qualquer uma → `class GraphError extends Error { status: number; providerCode?: number }`.
 
-- [ ] **Step 1: Testes que falham** (com `vi.spyOn(globalThis, "fetch")`):
-  - `client.test.ts`: `"sends text to {base}/{version}/{phoneNumberId}/messages with bearer token"` (confere URL, header `Authorization: Bearer tok`, corpo `{ messaging_product: "whatsapp", to, type: "text", text: { body, preview_url: false } }`, retorno `{ waMessageId: "wamid.X" }`); `"classifies 429 and 5xx as retryable, 400 as permanent"`; `"times out as uncertain"` (fetch que nunca resolve, `timeoutMs: 20` → `kind === "uncertain"`); `"network error is uncertain"`.
+- [x] **Step 1: Testes que falham** (com `vi.spyOn(globalThis, "fetch")`):
+  - `client.test.ts`: `"sends text to {base}/{version}/{phoneNumberId}/messages with bearer token"` (confere URL, header `Authorization: Bearer tok`, corpo `{ messaging_product: "whatsapp", to, type: "text", text: { body, preview_url: false } }`, retorno `{ waMessageId: "wamid.X" }`); `"classifies 429 and 408 as retryable, 5xx as uncertain, 400 as permanent"` (decisão do controlador em 2026-12-07: todo 5xx da Meta é `uncertain`, porque 502/504 podem chegar depois de a Meta aceitar o envio; `retryable` só 429 e 408 — anti-objetivo de mensagem duplicada); `"times out as uncertain"` (fetch que nunca resolve, `timeoutMs: 20` → `kind === "uncertain"`); `"network error is uncertain"`.
   - `graph.test.ts`: um teste por função conferindo método, URL e corpo; `exchangeCode` com 400 → `GraphError` com `status 400`.
-- [ ] **Step 2:** Rodar → falham.
-- [ ] **Step 3:** Implementar. Antes, conferir na documentação atual da Meta (Embedded Signup e Cloud API) os caminhos acima e a versão `v24.0`; se a doc divergir, seguir a doc e registrar no plano.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Entregar sem commit** — `feat(api): whatsapp cloud api client and embedded signup graph calls`.
+- [x] **Step 2:** Rodar → falham.
+- [x] **Step 3:** Implementar. Antes, conferir na documentação atual da Meta (Embedded Signup e Cloud API) os caminhos acima e a versão `v24.0`; se a doc divergir, seguir a doc e registrar no plano.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Entregar sem commit** — `feat(api): whatsapp cloud api client and embedded signup graph calls`.
 
 ---
 
